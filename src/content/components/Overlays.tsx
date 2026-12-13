@@ -16,8 +16,13 @@ interface OverlaysProps {
   selectedRect: RectBox | null;
   swapContainerRect: RectBox | null;
   isSwapping: boolean;
+  altPreviewActive: boolean;
   canSelectParent: boolean;
   onSelectParent: () => void;
+  canSelectChild: boolean;
+  onSelectChild: () => void;
+  cycleInfo: { index: number; total: number } | null;
+  onCycleCandidate: () => void;
   activeTool: ToolId;
   onStartResize: (dir: ResizeDirection, e: React.PointerEvent) => void;
   liveBadge: { text: string; x: number; y: number } | null;
@@ -41,8 +46,13 @@ export const Overlays: React.FC<OverlaysProps> = ({
   selectedRect,
   swapContainerRect,
   isSwapping,
+  altPreviewActive,
   canSelectParent,
   onSelectParent,
+  canSelectChild,
+  onSelectChild,
+  cycleInfo,
+  onCycleCandidate,
   activeTool,
   onStartResize,
   liveBadge,
@@ -72,6 +82,21 @@ export const Overlays: React.FC<OverlaysProps> = ({
 
   const showHandles = Boolean(showSelection && activeTool === 'resize');
   const barBelow = selectedRect ? selectedRect.top < 34 : false;
+  const isNestedHover = Boolean(
+    showHover &&
+      showSelection &&
+      hoveredEl &&
+      selectedEl &&
+      (selectedEl.contains(hoveredEl) || hoveredEl.contains(selectedEl))
+  );
+  const hoverTagBelow = Boolean(
+    hoveredRect &&
+      (hoveredRect.top < 28 ||
+        (isNestedHover &&
+          selectedRect &&
+          Math.abs(hoveredRect.top - selectedRect.top) < 30 &&
+          Math.abs(hoveredRect.left - selectedRect.left) < 240))
+  );
 
   return (
     <>
@@ -90,7 +115,7 @@ export const Overlays: React.FC<OverlaysProps> = ({
 
       {showHover && hoveredEl && hoveredRect && (
         <div
-          className={`wl-hover-box${activeTool === 'swap' ? ' swap' : ''}`}
+          className={`wl-hover-box${activeTool === 'swap' ? ' swap' : ''}${isNestedHover ? ' nested' : ''}`}
           data-testid="wl-hover-box"
           style={{
             top: `${hoveredRect.top}px`,
@@ -99,8 +124,12 @@ export const Overlays: React.FC<OverlaysProps> = ({
             height: `${hoveredRect.height}px`,
           }}
         >
-          <div className="wl-hover-tag">
-            {activeTool === 'swap' ? '⇄ Swap · ' : ''}
+          <div className={`wl-hover-tag${hoverTagBelow ? ' below' : ''}`}>
+            {activeTool === 'swap'
+              ? '⇄ Swap · '
+              : altPreviewActive
+                ? '↑ Parent · '
+                : ''}
             {getElementLabel(hoveredEl)} · {Math.round(hoveredRect.width)}×
             {Math.round(hoveredRect.height)}
           </div>
@@ -118,8 +147,11 @@ export const Overlays: React.FC<OverlaysProps> = ({
             height: `${selectedRect.height}px`,
           }}
         >
-          <div className={`wl-select-bar${barBelow ? ' wl-select-bar-below' : ''}`}>
-            <span>
+          <div
+            className={`wl-select-bar${barBelow ? ' wl-select-bar-below' : ''}`}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <span data-testid="wl-select-label">
               {getElementLabel(selectedEl)} · {Math.round(selectedRect.width)}×
               {Math.round(selectedRect.height)}
             </span>
@@ -128,13 +160,41 @@ export const Overlays: React.FC<OverlaysProps> = ({
                 type="button"
                 data-testid="wl-parent-btn"
                 className="wl-parent-btn"
-                title="Select parent element"
+                title="Select parent element (Alt+Click)"
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectParent();
                 }}
               >
                 ↑ Parent
+              </button>
+            )}
+            {canSelectChild && (
+              <button
+                type="button"
+                data-testid="wl-child-btn"
+                className="wl-parent-btn"
+                title="Return to nested child element"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectChild();
+                }}
+              >
+                ↓ Child
+              </button>
+            )}
+            {cycleInfo && cycleInfo.total > 1 && (
+              <button
+                type="button"
+                data-testid="wl-cycle-btn"
+                className="wl-parent-btn"
+                title="Cycle through nested elements at this point"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCycleCandidate();
+                }}
+              >
+                ↻ {cycleInfo.index + 1}/{cycleInfo.total}
               </button>
             )}
           </div>

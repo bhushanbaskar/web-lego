@@ -4,7 +4,7 @@
 **Dependency Added:** `swapy` (`npm install swapy`)  
 **Build Command:** `npm run build` (`tsc --noEmit && node scripts/build.mjs`)  
 **E2E Command:** `npm run test:e2e` (`node tests/run-e2e.mjs`)  
-**Result:** Build clean (`dist/content.js` 745.96 kB / `gzip: 335.86 kB`, `dist/background.js` 0.44 kB); **50/50 Playwright Chromium checks passed** with zero console or page errors.
+**Result:** Build clean (`dist/content.js` 746.70 kB / `gzip: 336.13 kB`, `dist/background.js` 0.44 kB); **51/51 Playwright Chromium checks passed** with zero console or page errors.
 
 ---
 
@@ -49,8 +49,9 @@
 | [src/content/styles.css](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/styles.css) | Added `.wl-hover-box.swap` and `.wl-swap-container-box`. |
 | [src/content/index.tsx](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/index.tsx) | Instantiated `SwapManager`, restored saved swaps on load/MutationObserver, and added `pagehide` cleanup. |
 | [src/content/WebLegoApp.tsx](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/WebLegoApp.tsx) | Wired `swap` tool, `W` shortcut, pointer interception rules, `snapshotCurrent` unified Undo/Redo/Save/Reset, and non-text input shortcut fix. |
-| [tests/run-e2e.mjs](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/tests/run-e2e.mjs) | Added E2E checks for product card swapping, flexbox children swapping, CSS Grid dashboard swapping, DOM identity/event listeners/form state preservation, FLIP animation settlement, Undo/Redo, Save/Refresh, Reset, cleanup on deactivate, and all existing tools. |
-| [IMPLEMENTATION_STATUS.md](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/IMPLEMENTATION_STATUS.md) | Updated with `F.2` (`VERIFIED`), build sizes, and `50/50` E2E test entries. |
+| [tests/run-e2e.mjs](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/tests/run-e2e.mjs) | Added E2E checks for product card swapping, flexbox children swapping, CSS Grid dashboard swapping, dynamic Web Component (`test-yt-card`) swapping, DOM identity/event listeners/form state preservation, FLIP animation settlement, Undo/Redo, Save/Refresh, Reset, cleanup on deactivate, and all existing tools. |
+| [scripts/build.mjs](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/scripts/build.mjs) | Added `safeSwapyPlugin()` build transform to guard Swapy's `layoutRect` (`offsetWidth`), `FlipView.readFinalAndReverse`, `Ct`, and slot `moveBefore` against dynamic Custom Element / YouTube DOM mutations. |
+| [IMPLEMENTATION_STATUS.md](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/IMPLEMENTATION_STATUS.md) | Updated with `F.2` (`VERIFIED`), build sizes, and `51/51` E2E test entries. |
 
 ---
 
@@ -60,11 +61,11 @@ Executed after the final code edit:
 
 - **TypeScript & Production Build (`npm run build`):**
   - `tsc --noEmit` — 0 errors
-  - `dist/content.js` — `745.96 kB` (`gzip: 335.86 kB`)
+  - `dist/content.js` — `746.70 kB` (`gzip: 336.13 kB`)
   - `dist/background.js` — `0.44 kB` (`gzip: 0.29 kB`)
 - **Automated Real-Browser Suite (`npm run test:e2e`):**
-  - **Summary: `50/50 checks passed.`**
-  - Directly verified sibling product card swapping (`#product-1` ↔ `#product-3` on `ecommerce.html`), flexbox children swapping (`.media-row` on `article.html`), CSS Grid dashboard card swapping (`.metrics-row` on `dashboard.html`), drag/drop target indicators (`data-swapy-dragging`, `data-swapy-highlighted`), animation settlement, preserved DOM identity (`p1 === window.__swapTestP1Ref`), preserved custom & inline event listeners (`#buy-1` cart counter), preserved checkbox/form state (`#agree-checkbox`) and inline styles (`border-radius: 8px`), full cleanup on deactivation (`0` temporary slots/items/styles), Undo/Redo, Save/Refresh persistence, Reset restoration, all existing tools (`select`, `move`, `resize`, `hide`, `style`, `inspector`), and zero console/page errors.
+  - **Summary: `51/51 checks passed.`**
+  - Directly verified sibling product card swapping (`#product-1` ↔ `#product-3` on `ecommerce.html`), flexbox children swapping (`.media-row` on `article.html`), CSS Grid dashboard card swapping (`.metrics-row` on `dashboard.html`), dynamic Custom Element (`test-yt-card`) swapping without `offsetWidth` errors, drag/drop target indicators (`data-swapy-dragging`, `data-swapy-highlighted`), animation settlement, preserved DOM identity (`p1 === window.__swapTestP1Ref`), preserved custom & inline event listeners (`#buy-1` cart counter), preserved checkbox/form state (`#agree-checkbox`) and inline styles (`border-radius: 8px`), full cleanup on deactivation (`0` temporary slots/items/styles), Undo/Redo, Save/Refresh persistence, Reset restoration, all existing tools (`select`, `move`, `resize`, `hide`, `style`, `inspector`), and zero console/page errors.
 
 ---
 

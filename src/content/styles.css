@@ -27,11 +27,17 @@
 .wl-hover-box {
   position: fixed;
   pointer-events: none;
-  border: 1.5px dashed rgba(96, 165, 250, 0.9);
-  background: rgba(59, 130, 246, 0.06);
-  border-radius: 4px;
-  z-index: 10;
-  transition: top 40ms linear, left 40ms linear, width 40ms linear, height 40ms linear;
+  border: 1.5px dashed rgba(56, 189, 248, 0.92);
+  background: rgba(56, 189, 248, 0.06);
+  border-radius: 5px;
+  z-index: 15;
+  transition: top 65ms cubic-bezier(0.22, 1, 0.36, 1), left 65ms cubic-bezier(0.22, 1, 0.36, 1), width 65ms cubic-bezier(0.22, 1, 0.36, 1), height 65ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wl-hover-box.nested {
+  border-color: rgba(167, 139, 250, 0.95);
+  background: rgba(167, 139, 250, 0.08);
+  z-index: 25;
 }
 
 .wl-hover-box.swap {
@@ -54,18 +60,24 @@
   position: absolute;
   left: 0;
   top: -23px;
-  background: #191919;
-  color: #e3e3e3;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #141414;
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 6px;
   padding: 2px 7px;
+  font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 10.5px;
   font-weight: 500;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-  max-width: 240px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+  max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.wl-hover-tag.below {
+  top: auto;
+  bottom: -23px;
 }
 
 .wl-select-box {

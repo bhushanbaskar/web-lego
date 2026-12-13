@@ -2,8 +2,8 @@
 
 **Tagline:** The internet is your canvas. Build the web your way.  
 **Last Updated:** 2026-12-13  
-**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 745.96 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
-**E2E Verification:** `npm run test:e2e` — **50/50 checks passed** in Chromium with unpacked extension loaded
+**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 754.61 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
+**E2E Verification:** `npm run test:e2e` — **54/54 checks passed** in Chromium with unpacked extension loaded
 
 ---
 
@@ -78,6 +78,21 @@
 |---|---|---|---|
 | F.1 | CSS Inspector & Live CSS Playground (`inspector` tool, `I` shortcut) | VERIFIED | Shadow DOM Notion-dark inspector with element metadata, `::before`/`::after` pseudo-element support, inherited detection, 8 expandable CSS categories, live property search, `Experiments` inline editing with `CSS.supports()` validation, original vs. modified diffing, individual reset, `Discard All`, `Reset`, `Save` persistence, Undo/Redo, and responsive viewport-safe placement |
 | F.2 | Swap Tool (`swap` tool, `W` shortcut, powered by Swapy) | VERIFIED | Sibling-container compatibility detection, temporary non-destructive slot shells (`createSwapy` with `swapMode: 'drop'` & FLIP animation), hover/container/drag/drop-target overlays, live DOM node identity & listener/form/inline-style preservation, clean deactivation teardown, Undo/Redo, `Save`/reload persistence, and `Reset` |
+| F.3 | Smart Element Targeting & Nested Selection (`targeting.ts`) | VERIFIED | Coordinate-aware `elementsFromPoint` + ancestor candidate scoring prioritizing specific semantic leaves, media, interactive controls & repeated Flex/Grid siblings while skipping transparent overlays, redundant pass-through wrappers & inline formatting spans; `Alt + Hover` / `Alt + Click` parent selection, `↑ Parent` / `↓ Child` / `↻` cycling, and non-overlapping nested hover outlines |
+
+---
+
+## Smart Element Targeting Algorithm (`src/content/targeting.ts`)
+
+1. **Stacked Hit Discovery (`resolveSmartTarget`):** Collects all non-Web-Lego elements under `(clientX, clientY)` via `document.elementsFromPoint` (plus `rawTarget`), normalizes SVG internal child shapes to `<svg>` or compact interactive parents (`<button>` / compact `<a>`), and builds a deduplicated ancestor candidate list stopping before `<body>`/`<html>`.
+2. **Context-Aware Candidate Scoring (`scoreCandidate`):**
+   - **Semantic Value:** Prioritizes interactive controls (`button`, compact `a`, `input`, `select`, `textarea`, `summary`, `label`), media (`img`, `video`, `canvas`, `svg`), semantic blocks (`h1`–`h6`, `p`, `li`, `blockquote`, `code`, `td`, etc.), and leaf text/visual badges over unstyled generic containers.
+   - **Sibling & Layout Awareness (`getSiblingStats`):** Rewards repeated siblings sharing clean classes or structured layout context inside Flexbox/Grid parents when the candidate does not enclose an already-meaningful smaller target under the cursor.
+   - **Compactness vs. Giant Wrappers:** Rewards compact elements (`area <= 100000`) and penalizes oversized containers (`> 40%` / `> 70%` viewport area) and oversized `<a>` cards containing structured children.
+   - **Noise Suppression:** Strongly penalizes transparent full-parent overlay masks (`isTransparentOverlay`), single-child pass-through `<div>`/`<span>` wrappers with zero visual box/padding and matching bounds (`isRedundantSingleChildWrapper`), inline formatting spans inside semantic leaves (`isInlineInsideSemanticLeaf`, e.g., `button > span`, `p > span`), tiny `<10px` non-text decorative dots (`isTinyDecorative`), and generic enclosing containers when an unpenalized meaningful child lies directly under the cursor.
+3. **Nested Navigation & Anti-Overlap Feedback (`Overlays.tsx`, `WebLegoApp.tsx`):**
+   - **`Alt + Hover` / `Alt + Click`:** Previews and steps up to `getNextMeaningfulParent` (skipping redundant/overlay wrappers) instead of raw DOM `parentElement`.
+   - **`↑ Parent` / `↓ Child` / `↻` Cycle Bar:** Maintains child history (`childStack`) and candidate chain (`nestedCandidates`) inside `.wl-select-bar` (`[data-testid="wl-select-label"]`), and switches `.wl-hover-box.nested` to violet + flips `.wl-hover-tag.below` when nested inside the currently selected bounds.
 
 ---
 
@@ -136,7 +151,11 @@ Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` acros
 | 47 | Saved Swap arrangement survives refresh and Reset restores original order | PASS |
 | 48 | Swap exchanges flexbox children while preserving form values & inline styles | PASS |
 | 49 | Swap exchanges CSS Grid dashboard cards accurately | PASS |
-| 50 | Zero console/page errors across all 3 pages | PASS |
+| 50 | Swap handles dynamic Custom Elements without `offsetWidth` errors | PASS |
+| 51 | Smart targeting selects nested titles, prices, buttons & small badges while skipping overlays/wrappers | PASS |
+| 52 | Alt+Click parent selection and nested candidate cycling work cleanly | PASS |
+| 53 | Smart targeting integrates across tools without breaking inactive page behavior | PASS |
+| 54 | Zero console/page errors across all 3 pages | PASS |
 
 ---
 

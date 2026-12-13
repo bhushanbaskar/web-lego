@@ -23,11 +23,13 @@ import {
 } from './editor';
 import { EditSnapshot, HistoryManager, cloneSnapshot } from './history';
 import {
-  getNextEligibleParent,
   isEligibleElement,
   isExtensionUI,
-  normalizeTargetElement,
 } from './identifier';
+import {
+  getNextMeaningfulParent,
+  resolveSmartTarget,
+} from './targeting';
 import {
   clearPageCustomization,
   createEmptyCustomization,
@@ -101,6 +103,9 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   const [hoveredRect, setHoveredRect] = useState<RectBox | null>(null);
   const [selectedEl, setSelectedEl] = useState<HTMLElement | null>(null);
   const [selectedRect, setSelectedRect] = useState<RectBox | null>(null);
+  const [childStack, setChildStack] = useState<HTMLElement[]>([]);
+  const [nestedCandidates, setNestedCandidates] = useState<HTMLElement[]>([]);
+  const [altPreviewActive, setAltPreviewActive] = useState(false);
   const [swapContainerRect, setSwapContainerRect] = useState<RectBox | null>(null);
   const [isSwapping, setIsSwapping] = useState(false);
   const [liveBadge, setLiveBadge] = useState<{
@@ -188,6 +193,9 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       setHoveredRect(null);
       setSelectedEl(null);
       setSelectedRect(null);
+      setChildStack([]);
+      setNestedCandidates([]);
+      setAltPreviewActive(false);
       setSwapContainerRect(null);
       setIsSwapping(false);
       setSettingsOpen(false);
@@ -631,11 +639,17 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       if (isExtensionUI(e.target)) {
         setHoveredEl(null);
         setHoveredRect(null);
+        setAltPreviewActive(false);
         return;
       }
-      const el = normalizeTargetElement(e.target);
-      setHoveredEl(el);
-      setHoveredRect(el ? getBox(el) : null);
+      const smart = resolveSmartTarget(e.target, e.clientX, e.clientY);
+      const previewEl =
+        e.altKey && smart.target
+          ? (getNextMeaningfulParent(smart.target) ?? smart.target)
+          : smart.target;
+      setAltPreviewActive(Boolean(e.altKey && smart.target && previewEl !== smart.target));
+      setHoveredEl(previewEl);
+      setHoveredRect(previewEl ? getBox(previewEl) : null);
     };
 
     const handlePointerDown = (e: PointerEvent) => {
@@ -665,11 +679,18 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       e.stopPropagation();
       e.stopImmediatePropagation();
 
-      const el = normalizeTargetElement(e.target);
+      const smart = resolveSmartTarget(e.target, e.clientX, e.clientY);
+      const el =
+        e.altKey && smart.target
+          ? (getNextMeaningfulParent(smart.target) ?? smart.target)
+          : smart.target;
+
       if (!el) {
         pendingHideTargetRef.current = null;
         setSelectedEl(null);
         setSelectedRect(null);
+        setChildStack([]);
+        setNestedCandidates([]);
         return;
       }
 
@@ -682,6 +703,10 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       if (stateRef.current.activeTool === 'move') {
         setSelectedEl(el);
         setSelectedRect(getBox(el));
+        setNestedCandidates(smart.candidates);
+        setChildStack(
+          e.altKey && smart.target && el !== smart.target ? [smart.target] : []
+        );
         startMoveDrag(el, e);
       }
     };
@@ -742,25 +767,61 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
         return;
       }
 
-      const el = normalizeTargetElement(e.target);
-      if (!el) {
-        setSelectedEl(null);
-        setSelectedRect(null);
-        return;
-      }
-
       if (stateRef.current.activeTool === 'swap') {
         return;
       }
 
-      if (stateRef.current.activeTool === 'hide') {
-        pendingHideTargetRef.current = null;
-        hideElement(el);
+      const smart = resolveSmartTarget(e.target, e.clientX, e.clientY);
+      if (!smart.target) {
+        setSelectedEl(null);
+        setSelectedRect(null);
+        setChildStack([]);
+        setNestedCandidates([]);
         return;
       }
 
-      setSelectedEl(el);
-      setSelectedRect(getBox(el));
+      if (stateRef.current.activeTool === 'hide') {
+        const hideTarget = e.altKey
+          ? (getNextMeaningfulParent(smart.target) ?? smart.target)
+          : smart.target;
+        pendingHideTargetRef.current = null;
+        hideElement(hideTarget);
+        return;
+      }
+
+      if (e.altKey) {
+        const currentSel = stateRef.current.selectedEl;
+        if (
+          currentSel &&
+          currentSel.isConnected &&
+          e.target instanceof Node &&
+          currentSel.contains(e.target)
+        ) {
+          const nextParent = getNextMeaningfulParent(currentSel);
+          if (nextParent) {
+            setChildStack((prev) => [...prev, currentSel]);
+            setNestedCandidates((prev) =>
+              prev.includes(nextParent) ? prev : [...prev, nextParent]
+            );
+            setSelectedEl(nextParent);
+            setSelectedRect(getBox(nextParent));
+            return;
+          }
+        }
+        const parentTarget = getNextMeaningfulParent(smart.target);
+        if (parentTarget) {
+          setChildStack([smart.target]);
+          setNestedCandidates(smart.candidates);
+          setSelectedEl(parentTarget);
+          setSelectedRect(getBox(parentTarget));
+          return;
+        }
+      }
+
+      setChildStack([]);
+      setNestedCandidates(smart.candidates);
+      setSelectedEl(smart.target);
+      setSelectedRect(getBox(smart.target));
     };
 
     document.addEventListener('pointermove', handlePointerMove, true);
@@ -1078,12 +1139,48 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   const handleSelectParent = useCallback(() => {
     const el = stateRef.current.selectedEl;
     if (!el) return;
-    const parent = getNextEligibleParent(el);
+    const parent = getNextMeaningfulParent(el);
     if (parent && isEligibleElement(parent)) {
+      setChildStack((prev) => [...prev, el]);
+      setNestedCandidates((prev) =>
+        prev.length === 0 ? [el, parent] : prev.includes(parent) ? prev : [...prev, parent]
+      );
       setSelectedEl(parent);
       setSelectedRect(getBox(parent));
     }
   }, []);
+
+  const handleSelectChild = useCallback(() => {
+    setChildStack((prev) => {
+      const next = [...prev];
+      while (next.length > 0) {
+        const candidate = next.pop()!;
+        if (candidate.isConnected && isEligibleElement(candidate)) {
+          setSelectedEl(candidate);
+          setSelectedRect(getBox(candidate));
+          return next;
+        }
+      }
+      return [];
+    });
+  }, []);
+
+  const handleCycleCandidate = useCallback(() => {
+    const el = stateRef.current.selectedEl;
+    if (!el || nestedCandidates.length < 2) return;
+    const validChain = nestedCandidates.filter((c) => c.isConnected && isEligibleElement(c));
+    if (validChain.length < 2) return;
+    const idx = validChain.indexOf(el);
+    const nextIdx = idx === -1 ? 0 : (idx + 1) % validChain.length;
+    const nextEl = validChain[nextIdx];
+    if (nextIdx === 0) {
+      setChildStack([]);
+    } else if (nextEl.contains(el)) {
+      setChildStack((prev) => [...prev, el]);
+    }
+    setSelectedEl(nextEl);
+    setSelectedRect(getBox(nextEl));
+  }, [nestedCandidates]);
 
   // Keyboard shortcuts & keyboard activation guard while editing
   useEffect(() => {
@@ -1230,7 +1327,14 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   const selectedKey = selectedEl ? editor.getKeyForElement(selectedEl) : undefined;
   const selectedEdit = selectedKey ? elements[selectedKey] : undefined;
   const hiddenElements = Object.values(elements).filter((item) => item.hidden);
-  const canSelectParent = Boolean(selectedEl && getNextEligibleParent(selectedEl));
+  const canSelectParent = Boolean(selectedEl && getNextMeaningfulParent(selectedEl));
+  const canSelectChild = childStack.some((c) => c.isConnected && isEligibleElement(c));
+  const cycleInfo = useMemo(() => {
+    if (!selectedEl || nestedCandidates.length < 2) return null;
+    const idx = nestedCandidates.indexOf(selectedEl);
+    if (idx === -1) return null;
+    return { index: idx, total: nestedCandidates.length };
+  }, [nestedCandidates, selectedEl]);
 
   const hasSessionExperiments = useMemo(() => {
     if (!selectedKey) return false;
@@ -1260,8 +1364,13 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           selectedRect={selectedRect}
           swapContainerRect={swapContainerRect}
           isSwapping={isSwapping}
+          altPreviewActive={altPreviewActive}
           canSelectParent={canSelectParent}
           onSelectParent={handleSelectParent}
+          canSelectChild={canSelectChild}
+          onSelectChild={handleSelectChild}
+          cycleInfo={cycleInfo}
+          onCycleCandidate={handleCycleCandidate}
           activeTool={activeTool}
           onStartResize={handleStartResize}
           liveBadge={liveBadge}

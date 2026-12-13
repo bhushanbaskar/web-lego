@@ -214,6 +214,27 @@ function evaluateContainer(
   return score > 0 ? { eligible, score } : null;
 }
 
+function moveNodePreservingState(
+  parent: HTMLElement,
+  node: Node,
+  refNode: Node | null = null
+): void {
+  const maybeMoveBefore = (
+    parent as HTMLElement & {
+      moveBefore?: (movedNode: Node, referenceNode: Node | null) => void;
+    }
+  ).moveBefore;
+  if (typeof maybeMoveBefore === 'function') {
+    try {
+      maybeMoveBefore.call(parent, node, refNode);
+      return;
+    } catch {
+      // Fallback to insertBefore if cross-root or unsupported
+    }
+  }
+  parent.insertBefore(node, refNode);
+}
+
 export class SwapManager {
   private editor: PageEditorEngine;
   private baselines = new WeakMap<HTMLElement, ContainerBaseline>();
@@ -416,7 +437,7 @@ export class SwapManager {
       item.setAttribute(SWAP_ITEM_ATTR, 'true');
 
       container.insertBefore(slot, item);
-      slot.appendChild(item);
+      moveNodePreservingState(slot, item, null);
     });
 
     const swapy = createSwapy(container, {
@@ -529,7 +550,7 @@ export class SwapManager {
           item.removeAttribute(SWAP_ITEM_ATTR);
           this.restoreItemInline(item);
           this.preSwapyInline.delete(item);
-          container.insertBefore(item, slot);
+          moveNodePreservingState(container, item, slot);
         }
         slot.remove();
       }
@@ -561,7 +582,7 @@ export class SwapManager {
         const item = baseline.items[origIdx];
         const slot = slots[slotPos];
         if (item && slot && item.parentElement !== slot) {
-          slot.appendChild(item);
+          moveNodePreservingState(slot, item, null);
           movedAny = true;
         }
       });
@@ -592,7 +613,7 @@ export class SwapManager {
     const marker = document.createComment('wl-swap-anchor');
     container.insertBefore(marker, anchor);
     for (const node of flowNodes) {
-      container.insertBefore(node, marker);
+      moveNodePreservingState(container, node, marker);
     }
     marker.remove();
   }

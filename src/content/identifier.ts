@@ -18,7 +18,7 @@ const IGNORED_TAGS = new Set([
   'track',
 ]);
 
-const SVG_CHILD_TAGS = new Set([
+export const SVG_CHILD_TAGS = new Set([
   'path',
   'circle',
   'rect',

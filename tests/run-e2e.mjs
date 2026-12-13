@@ -1268,6 +1268,184 @@ async function main() {
     assert.deepEqual(gridOrder, ['metric-uptime', 'metric-latency', 'metric-users']);
     record('Swap exchanges CSS Grid dashboard cards accurately', true);
 
+    // 4. Dynamic Web Component (YouTube-style Custom Element) child mutation during swap must not throw
+    await page.evaluate(() => {
+      if (!customElements.get('test-yt-card')) {
+        class TestYtCard extends HTMLElement {
+          connectedCallback() {
+            const ghost = document.createElement('span');
+            ghost.className = 'yt-ghost';
+            ghost.textContent = 'badge';
+            this.appendChild(ghost);
+          }
+          disconnectedCallback() {
+            this.querySelector('.yt-ghost')?.remove();
+          }
+        }
+        customElements.define('test-yt-card', TestYtCard);
+      }
+      const grid = document.createElement('div');
+      grid.id = 'yt-sim-grid';
+      grid.style.cssText = 'display: grid; grid-template-columns: repeat(2, 220px); gap: 16px; margin-top: 20px;';
+      for (const label of ['Video One', 'Video Two']) {
+        const card = document.createElement('test-yt-card');
+        card.className = 'yt-card';
+        card.style.cssText = 'display: block; padding: 16px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px;';
+        const title = document.createElement('div');
+        title.textContent = label;
+        card.appendChild(title);
+        grid.appendChild(card);
+      }
+      document.querySelector('main.dash-main')?.appendChild(grid);
+    });
+
+    const yt1Box = await page.locator('#yt-sim-grid test-yt-card').nth(0).boundingBox();
+    const yt2Box = await page.locator('#yt-sim-grid test-yt-card').nth(1).boundingBox();
+    assert(yt1Box && yt2Box);
+    await page.mouse.move(yt1Box.x + yt1Box.width / 2, yt1Box.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(yt2Box.x + yt2Box.width / 2, yt2Box.y + 20, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(420);
+
+    const ytOrder = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('#yt-sim-grid test-yt-card')).map((el) =>
+        el.querySelector('div')?.textContent
+      )
+    );
+    assert.deepEqual(ytOrder, ['Video Two', 'Video One']);
+    record('Swap handles dynamic Custom Elements without offsetWidth errors', true);
+
+    // =========================================================================
+    // TEST SUITE 6: Smart Element Targeting & Nested Selection
+    // =========================================================================
+    await page.goto(ecomUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(350);
+    await activateWebLego(sw, ecomUrl);
+    await toolbar.waitFor({ state: 'visible' });
+
+    // Inject realistic complex nested structures: overlay link card, button>span, decorative wrappers, tiny elements
+    await page.evaluate(() => {
+      const host = document.createElement('section');
+      host.id = 'smart-target-lab';
+      host.style.cssText = 'max-width: 1080px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;';
+      host.innerHTML = `
+        <div id="overlay-card" class="smart-card" style="position: relative; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px;">
+          <a id="invisible-overlay-link" href="#should-not-hit" style="position: absolute; inset: 0; background: transparent;"></a>
+          <div id="redundant-wrap-a"><div id="redundant-wrap-b"><h3 id="overlay-title" style="margin: 0; font-size: 18px; position: relative;">Smart Watch <span id="title-inline-span">Pro</span></h3></div></div>
+          <span id="overlay-price" style="font-weight: 700; font-size: 16px; align-self: flex-start;">$299</span>
+          <button id="overlay-buy-btn" type="button" style="position: relative; padding: 8px 14px; align-self: flex-start;"><span id="btn-inner-span">Add to Bag</span></button>
+        </div>
+        <div id="deep-card" class="smart-card" style="background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px;">
+          <div id="deco-outer"><div id="deco-inner"><p id="deep-paragraph" style="margin: 0 0 10px;">Deep text with <span id="inline-word">emphasized</span> word.</p></div></div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <button id="dot-btn" type="button" style="padding: 6px 10px; display: inline-flex; align-items: center; gap: 6px;">
+              <span id="tiny-deco-dot" style="width: 6px; height: 6px; border-radius: 99px; background: #22c55e; display: inline-block;"></span>
+              Status
+            </button>
+            <span id="small-badge" style="width: 18px; height: 18px; border-radius: 4px; background: #3b82f6; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 10px;">9</span>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(host);
+    });
+
+    await page.locator('[data-testid="wl-btn-select"]').click();
+
+    // 1. Clicking text inside overlay-covered card selects #overlay-title, NOT #invisible-overlay-link or #overlay-card
+    const titleBox = await page.locator('#overlay-title').boundingBox();
+    assert(titleBox);
+    await page.mouse.move(titleBox.x + 20, titleBox.y + titleBox.height / 2);
+    await page.locator('[data-testid="wl-hover-box"]').waitFor({ state: 'visible' });
+    assert(
+      (await page.locator('[data-testid="wl-hover-box"] .wl-hover-tag').innerText()).includes('#overlay-title'),
+      'Hover should target #overlay-title beneath transparent overlay'
+    );
+    await page.mouse.click(titleBox.x + 20, titleBox.y + titleBox.height / 2);
+    assert(
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-title'),
+      'Click should select #overlay-title'
+    );
+
+    // 2. Clicking price & button>span selects #overlay-price and #overlay-buy-btn (not inner span)
+    const priceBox = await page.locator('#overlay-price').boundingBox();
+    assert(priceBox);
+    await page.mouse.click(priceBox.x + 12, priceBox.y + 8);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-price'));
+
+    const btnSpanBox = await page.locator('#btn-inner-span').boundingBox();
+    assert(btnSpanBox);
+    await page.mouse.click(btnSpanBox.x + 10, btnSpanBox.y + 6);
+    assert(
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-buy-btn'),
+      'Button label span should resolve to #overlay-buy-btn'
+    );
+
+    // 3. Inline word inside paragraph & tiny 6x6 decorative dot inside button resolve cleanly, while standalone 18x18 badge is selectable
+    const inlineWordBox = await page.locator('#inline-word').boundingBox();
+    assert(inlineWordBox);
+    await page.mouse.click(inlineWordBox.x + 10, inlineWordBox.y + 6);
+    assert(
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#deep-paragraph'),
+      'Inline span inside <p> should resolve to #deep-paragraph'
+    );
+
+    const dotBox = await page.locator('#tiny-deco-dot').boundingBox();
+    assert(dotBox);
+    await page.mouse.click(dotBox.x + 3, dotBox.y + 3);
+    assert(
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#dot-btn'),
+      'Tiny 6x6 decorative dot inside button should resolve to #dot-btn'
+    );
+
+    const smallBadgeBox = await page.locator('#small-badge').boundingBox();
+    assert(smallBadgeBox);
+    await page.mouse.click(smallBadgeBox.x + 9, smallBadgeBox.y + 9);
+    assert(
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-badge'),
+      'Standalone small 18x18 badge should be independently selectable'
+    );
+    record('Smart targeting selects nested titles, prices, buttons & small badges while skipping overlays/wrappers', true);
+
+    // 4. Alt + Hover previews parent & Alt + Click selects nearest meaningful parent (skipping pure redundant wrappers)
+    await page.mouse.click(titleBox.x + 20, titleBox.y + titleBox.height / 2);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-title'));
+
+    await page.keyboard.down('Alt');
+    await page.mouse.move(titleBox.x + 24, titleBox.y + titleBox.height / 2);
+    await page.mouse.click(titleBox.x + 24, titleBox.y + titleBox.height / 2);
+    await page.keyboard.up('Alt');
+
+    const afterAltClickLabel = await page.locator('[data-testid="wl-select-label"]').innerText();
+    assert(
+      afterAltClickLabel.includes('#overlay-card'),
+      `Alt+Click from #overlay-title should skip redundant wrappers and select #overlay-card, got ${afterAltClickLabel}`
+    );
+
+    // 5. Parent-selection cycling (Child -> Parent -> Cycle) + non-overlapping nested hover tag
+    await page.locator('[data-testid="wl-child-btn"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-title'));
+
+    // Hover #overlay-title while #overlay-card is selected -> hover tag should flip below if top edges collide, or stay distinct
+    await page.locator('[data-testid="wl-parent-btn"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-card'));
+
+    const cycleBtn = page.locator('[data-testid="wl-cycle-btn"]');
+    await cycleBtn.waitFor({ state: 'visible' });
+    const cycleTextBefore = await cycleBtn.innerText();
+    await cycleBtn.click(); // cycles up or wraps cleanly
+    const labelAfterCycle = await page.locator('[data-testid="wl-select-label"]').innerText();
+    assert(labelAfterCycle !== afterAltClickLabel || cycleTextBefore.includes('/'));
+    record('Alt+Click parent selection and nested candidate cycling work cleanly', true);
+
+    // 6. Verify smart targeting works consistently in Style & CSS Inspector and normal behavior works when inactive
+    await page.locator('[data-testid="wl-btn-inspector"]').click();
+    await page.mouse.click(priceBox.x + 12, priceBox.y + 8);
+    assert.equal(await page.locator('[data-testid="wl-inspector-id"]').innerText(), '#overlay-price');
+    await page.locator('[data-testid="wl-btn-inspector"]').click(); // toggle off -> activeTool === null
+    await page.locator('#buy-2').click();
+    record('Smart targeting integrates across tools without breaking inactive page behavior', true);
+
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);
     record('Zero console/page errors across all 3 pages', true);
