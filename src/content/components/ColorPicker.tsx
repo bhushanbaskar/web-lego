@@ -104,6 +104,17 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   }, [value, fallbackHex]);
 
   useEffect(() => {
+    const handleSiblingOpen = (e: Event) => {
+      const ce = e as CustomEvent<string>;
+      if (ce.detail !== testId) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener('wl-cp-open', handleSiblingOpen);
+    return () => window.removeEventListener('wl-cp-open', handleSiblingOpen);
+  }, [testId]);
+
+  useEffect(() => {
     if (!open) return;
     const handleOutside = (e: PointerEvent) => {
       if (!containerRef.current) return;
@@ -190,7 +201,13 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
           aria-expanded={open}
           onClick={(e) => {
             e.stopPropagation();
-            setOpen((prev) => !prev);
+            setOpen((prev) => {
+              const next = !prev;
+              if (next) {
+                window.dispatchEvent(new CustomEvent('wl-cp-open', { detail: testId }));
+              }
+              return next;
+            });
           }}
         >
           <span
@@ -206,7 +223,6 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
           className="wl-cp-hex-input"
           value={draftHex}
           placeholder="#000000"
-          onFocus={() => setOpen(true)}
           onChange={(e) => handleHexChange(e.target.value)}
         />
       </div>

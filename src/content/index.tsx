@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import interVariableWoff2 from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline';
 import { ExtensionMessage, PageCustomization } from '../shared/types';
 import { PageEditorEngine } from './editor';
 import { loadPageCustomization, getPageKey } from './storage';
@@ -10,6 +11,7 @@ import { WebLegoApp } from './WebLegoApp';
 declare global {
   interface Window {
     __WEB_LEGO_MOUNTED__?: boolean;
+    __WEB_LEGO_FONT_LOADED__?: boolean;
   }
 }
 
@@ -41,6 +43,26 @@ class WebLegoHost {
         return false;
       }
     );
+  }
+
+  private ensureInterFont(): void {
+    if (window.__WEB_LEGO_FONT_LOADED__) return;
+    window.__WEB_LEGO_FONT_LOADED__ = true;
+    try {
+      const face = new FontFace(
+        'Inter Variable',
+        `url(${interVariableWoff2}) format("woff2-variations")`,
+        {
+          weight: '100 900',
+          style: 'normal',
+          display: 'swap',
+        }
+      );
+      document.fonts.add(face);
+      void face.load().catch(() => {});
+    } catch {
+      // Fallback gracefully if FontFace registration is restricted
+    }
   }
 
   private async restoreSavedCustomization(): Promise<void> {
@@ -80,6 +102,7 @@ class WebLegoHost {
   }
 
   private ensureShadowMount(): void {
+    this.ensureInterFont();
     if (this.rootHost && this.rootHost.isConnected && this.reactRoot) return;
 
     const host = document.createElement('div');
@@ -89,8 +112,9 @@ class WebLegoHost {
       'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
 
     const shadow = host.attachShadow({ mode: 'open' });
+    const fontCss = `@font-face { font-family: 'Inter Variable'; src: url(${interVariableWoff2}) format('woff2-variations'); font-weight: 100 900; font-style: normal; font-display: swap; }\n`;
     const styleEl = document.createElement('style');
-    styleEl.textContent = stylesCss;
+    styleEl.textContent = fontCss + stylesCss;
     shadow.appendChild(styleEl);
 
     const appContainer = document.createElement('div');

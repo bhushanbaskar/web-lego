@@ -1,9 +1,9 @@
 # Web Lego — Implementation Status
 
 **Tagline:** The internet is your canvas. Build the web your way.  
-**Last Updated:** 2026-12-12  
-**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js`, `dist/background.js`, `dist/manifest.json`)  
-**E2E Verification:** `npm run test:e2e` — **28/28 checks passed** in Chromium with unpacked extension loaded
+**Last Updated:** 2026-12-13  
+**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 492.77 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
+**E2E Verification:** `npm run test:e2e` — **30/30 checks passed** in Chromium with unpacked extension loaded
 
 ---
 
@@ -56,9 +56,21 @@
 | BF.5 | Capture-phase link/video/button/checkbox guard | VERIFIED | Blocks host actions while editing tool active; normal behavior restored when inactive |
 | BF.6 | Hide Element regression fix | VERIFIED | Clean Hide mode entry, stale hover clear, UA-shadow fallback, single & bulk restore, Undo/Redo, refresh & reset |
 
+## UI Polish, Toolbar Refinement & Animation Upgrade (All Verified)
+
+| ID | Upgrade | Status | Notes |
+|---|---|---|---|
+| UP.1 | Notion Dark Aesthetic (Settings & Style Editor) | VERIFIED | Deep charcoal surfaces (`#191919`/`#1e1e1e`/`#242424`), muted secondary text, soft borders |
+| UP.2 | Keyboard Shortcut Active-State Fix | VERIFIED | Prevented sticky mouse `:focus` rings & cleared Shadow DOM activeElement on shortcut switch |
+| UP.3 | Toolbar Icon & Dimension Upgrade | VERIFIED | Crisp `17px` (`strokeWidth={2}`) Lucide icons, `36×36px` buttons, balanced pill spacing |
+| UP.4 | Toolbar Utility Group Reorganization | VERIFIED | `Move Toolbar` grip placed beside `Close Toolbar` in right utility group with tooltip |
+| UP.5 | Inter Variable Typography | VERIFIED | Self-hosted `@fontsource-variable/inter` (`100..900`) registered for Shadow DOM |
+| UP.6 | Mac Genie Toolbar Animation | VERIFIED | `motion/react` `AnimatePresence` + dock radial glow (`prefers-reduced-motion` aware) |
+| UP.7 | Upgraded Range Slider | VERIFIED | `@radix-ui/react-slider` styled in Notion dark theme across all 6 Style Editor sliders |
+
 ---
 
-## Test Evidence (`npm run test:e2e` — 2026-12-12)
+## Test Evidence (`npm run test:e2e` — 2026-12-13)
 
 Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` across 3 local fixture architectures (`tests/fixtures/article.html`, `ecommerce.html`, `dashboard.html`):
 
@@ -67,31 +79,33 @@ Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` acros
 | 1 | Extension loads & service worker starts | PASS |
 | 2 | Initial state has no active editing tool and leaves page normal | PASS |
 | 3 | Every tool (`select`, `move`, `resize`, `hide`, `style`) toggles on/off cleanly | PASS |
-| 4 | Switching directly between tools maintains single active tool | PASS |
-| 5 | Shadow DOM isolates toolbar from host CSS | PASS |
-| 6 | Toolbar drag-to-reposition works | PASS |
-| 7 | Hover highlights webpage element when tool active | PASS |
-| 8 | Clicking a link in selection mode selects without navigating | PASS |
-| 9 | Clicking a video in selection mode does not play it | PASS |
-| 10 | Buttons and checkboxes do not trigger host handlers during selection | PASS |
-| 11 | Nested element & Parent step-up selection works | PASS |
-| 12 | Move outside `overflow: hidden` parent avoids clipping, stays above content & preserves flow | PASS |
-| 13 | Resize element via handle works | PASS |
-| 14 | Custom dark color picker (popover, swatches, HEX) & style controls work | PASS |
-| 15 | Font size on parent updates nested headings, paragraphs, spans & buttons | PASS |
-| 16 | Undo and Redo restore and reapply nested typography | PASS |
-| 17 | Reset Style restores original nested font sizes | PASS |
-| 18 | Hide tool activates, removes layout space, and supports hover+click & H shortcut | PASS |
-| 19 | Hidden-elements list updates and individual restore works | PASS |
-| 20 | Restore All brings back every hidden element | PASS |
-| 21 | Undo and Redo work with hide and restore | PASS |
-| 22 | Normal page interactions work when Hide tool is deactivated | PASS |
-| 23 | Saved layout, unclipped move, nested typography & hidden state survive refresh | PASS |
-| 24 | Reset Page restores original styles, visibility, and DOM parent | PASS |
-| 25 | Links, video playback, checkboxes, buttons & forms work normally when inactive | PASS |
-| 26 | Global Theme Preset & URL scoping work across pages | PASS |
-| 27 | Dashboard page edit, save & reload restoration works | PASS |
-| 28 | Zero console/page errors across all 3 pages | PASS |
+| 4 | Switching directly between tools (mouse & keyboard) highlights only active tool | PASS |
+| 5 | Toolbar utility ordering, upgraded dimensions, and Inter Variable font verified | PASS |
+| 6 | Shadow DOM isolates toolbar from host CSS | PASS |
+| 7 | Toolbar drag-to-reposition works | PASS |
+| 8 | Hover highlights webpage element when tool active | PASS |
+| 9 | Clicking a link in selection mode selects without navigating | PASS |
+| 10 | Clicking a video in selection mode does not play it | PASS |
+| 11 | Buttons and checkboxes do not trigger host handlers during selection | PASS |
+| 12 | Nested element & Parent step-up selection works | PASS |
+| 13 | Move outside `overflow: hidden` parent avoids clipping, stays above content & preserves flow | PASS |
+| 14 | Resize element via handle works | PASS |
+| 15 | Custom dark color picker, upgraded Radix RangeSlider & style controls work | PASS |
+| 16 | Font size on parent updates nested headings, paragraphs, spans & buttons | PASS |
+| 17 | Undo and Redo restore and reapply nested typography | PASS |
+| 18 | Reset Style restores original nested font sizes | PASS |
+| 19 | Hide tool activates, removes layout space, and supports hover+click & H shortcut | PASS |
+| 20 | Hidden-elements list updates and individual restore works | PASS |
+| 21 | Restore All brings back every hidden element | PASS |
+| 22 | Undo and Redo work with hide and restore | PASS |
+| 23 | Normal page interactions work when Hide tool is deactivated | PASS |
+| 24 | Saved layout, unclipped move, nested typography & hidden state survive refresh | PASS |
+| 25 | Reset Page restores original styles, visibility, and DOM parent | PASS |
+| 26 | Mac Genie toolbar exit animation completes cleanly | PASS |
+| 27 | Links, video playback, checkboxes, buttons & forms work normally when inactive | PASS |
+| 28 | Global Theme Preset & URL scoping work across pages | PASS |
+| 29 | Dashboard page edit, save & reload restoration works | PASS |
+| 30 | Zero console/page errors across all 3 pages | PASS |
 
 ---
 

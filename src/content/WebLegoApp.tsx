@@ -933,17 +933,27 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       }
 
       if (mod) return;
+      const clearShadowFocus = () => {
+        const sr = document.getElementById('web-lego-root')?.shadowRoot;
+        if (sr?.activeElement instanceof HTMLElement) {
+          sr.activeElement.blur();
+        }
+      };
       switch (e.key.toLowerCase()) {
         case '1':
+          clearShadowFocus();
           handleSelectTool('select');
           break;
         case '2':
+          clearShadowFocus();
           handleSelectTool('move');
           break;
         case '3':
+          clearShadowFocus();
           handleSelectTool('resize');
           break;
         case 'h':
+          clearShadowFocus();
           if (stateRef.current.selectedEl) {
             hideElement(stateRef.current.selectedEl);
           } else {
@@ -951,6 +961,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           }
           break;
         case 's':
+          clearShadowFocus();
           handleSelectTool('style');
           break;
       }
@@ -959,8 +970,6 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [active, handleRedo, handleSelectTool, handleUndo, hideElement, onClose]);
-
-  if (!active) return null;
 
   const selectedKey = selectedEl ? editor.getKeyForElement(selectedEl) : undefined;
   const selectedEdit = selectedKey ? elements[selectedKey] : undefined;
@@ -971,65 +980,62 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
   return (
     <div className="wl-root" data-web-lego-ui="true">
-      <Overlays
-        hoveredEl={hoveredEl}
-        hoveredRect={hoveredRect}
-        selectedEl={selectedEl}
-        selectedRect={selectedRect}
-        canSelectParent={canSelectParent}
-        onSelectParent={handleSelectParent}
-        activeTool={activeTool}
-        onStartResize={handleStartResize}
-        liveBadge={liveBadge}
-      />
+      {active && (
+        <>
+          <Overlays
+            hoveredEl={hoveredEl}
+            hoveredRect={hoveredRect}
+            selectedEl={selectedEl}
+            selectedRect={selectedRect}
+            canSelectParent={canSelectParent}
+            onSelectParent={handleSelectParent}
+            activeTool={activeTool}
+            onStartResize={handleStartResize}
+            liveBadge={liveBadge}
+          />
 
-      {styleOpen && (
-        <StyleEditor
-          selectedEl={selectedEl}
-          selectedRect={selectedRect}
-          styles={selectedEdit?.styles ?? {}}
-          toolbarPos={toolbarPos}
-          onUpdateStyle={handleUpdateStyle}
-          onResetStyle={handleResetStyle}
-          onResetElement={handleResetSelectedElement}
-          onClose={() => setActiveTool(null)}
-        />
-      )}
+          {styleOpen && (
+            <StyleEditor
+              selectedEl={selectedEl}
+              selectedRect={selectedRect}
+              styles={selectedEdit?.styles ?? {}}
+              toolbarPos={toolbarPos}
+              onUpdateStyle={handleUpdateStyle}
+              onResetStyle={handleResetStyle}
+              onResetElement={handleResetSelectedElement}
+              onClose={() => setActiveTool(null)}
+            />
+          )}
 
-      {settingsOpen && (
-        <SettingsPanel
-          pageKey={pageKey}
-          editedCount={Object.keys(elements).length}
-          hiddenElements={hiddenElements}
-          themePreset={themePreset}
-          hasSelection={Boolean(selectedEl)}
-          savedAt={savedAt}
-          unresolvedCount={unresolvedCount}
-          toolbarPos={toolbarPos}
-          onRestoreElement={handleRestoreHiddenElement}
-          onRestoreAllHidden={handleRestoreAllHidden}
-          onSelectTheme={handleSelectTheme}
-          onResetSelected={handleResetSelectedElement}
-          onResetPage={() => void handleResetPage()}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
+          {settingsOpen && (
+            <SettingsPanel
+              pageKey={pageKey}
+              editedCount={Object.keys(elements).length}
+              hiddenElements={hiddenElements}
+              themePreset={themePreset}
+              hasSelection={Boolean(selectedEl)}
+              savedAt={savedAt}
+              unresolvedCount={unresolvedCount}
+              toolbarPos={toolbarPos}
+              onRestoreElement={handleRestoreHiddenElement}
+              onRestoreAllHidden={handleRestoreAllHidden}
+              onSelectTheme={handleSelectTheme}
+              onResetSelected={handleResetSelectedElement}
+              onResetPage={() => void handleResetPage()}
+              onClose={() => setSettingsOpen(false)}
+            />
+          )}
 
-      {toast && (
-        <div
-          className="wl-toast"
-          data-testid="wl-toast"
-          style={{
-            bottom: toolbarPos
-              ? `${Math.max(18, window.innerHeight - toolbarPos.y + 12)}px`
-              : '78px',
-          }}
-        >
-          {toast}
-        </div>
+          {toast && (
+            <div className="wl-toast" data-testid="wl-toast">
+              {toast}
+            </div>
+          )}
+        </>
       )}
 
       <Toolbar
+        visible={active}
         activeTool={activeTool}
         onSelectTool={handleSelectTool}
         settingsOpen={settingsOpen}

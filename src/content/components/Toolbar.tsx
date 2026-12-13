@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   EyeOff,
   GripVertical,
@@ -13,8 +13,10 @@ import {
   X,
 } from 'lucide-react';
 import { ActiveTool, EditingTool } from '../../shared/types';
+import { MacGenieWrapper } from './MacGenieDock';
 
 interface ToolbarProps {
+  visible: boolean;
   activeTool: ActiveTool;
   onSelectTool: (tool: EditingTool) => void;
   settingsOpen: boolean;
@@ -72,8 +74,13 @@ const ToolButton: React.FC<ToolButtonProps> = ({
         aria-pressed={active}
         disabled={disabled}
         className={`wl-tool-btn${active ? ' active' : ''}${danger ? ' danger' : ''}`}
+        onPointerDown={(e) => {
+          // Prevent mouse clicks from leaving sticky focus outlines on previous tool buttons
+          if (e.button === 0) e.preventDefault();
+        }}
         onClick={(e) => {
           e.stopPropagation();
+          e.currentTarget.blur();
           onClick();
         }}
       >
@@ -91,6 +98,7 @@ const ToolButton: React.FC<ToolButtonProps> = ({
 };
 
 export const Toolbar: React.FC<ToolbarProps> = ({
+  visible,
   activeTool,
   onSelectTool,
   settingsOpen,
@@ -109,26 +117,29 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 }) => {
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [dragHovered, setDragHovered] = useState(false);
   const dragOffset = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
 
-  // Center toolbar at bottom on initial mount if position is null
-  useEffect(() => {
-    if (position !== null) return;
+  // Center toolbar at bottom using un-transformed offsetWidth/offsetHeight before paint
+  useLayoutEffect(() => {
+    if (!visible || position !== null) return;
     const el = toolbarRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const x = Math.max(12, Math.round((window.innerWidth - rect.width) / 2));
-    const y = Math.max(12, Math.round(window.innerHeight - rect.height - 22));
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    if (w <= 0 || h <= 0) return;
+    const x = Math.max(12, Math.round((window.innerWidth - w) / 2));
+    const y = Math.max(12, Math.round(window.innerHeight - h - 24));
     onPositionChange({ x, y });
-  }, [position, onPositionChange]);
+  }, [visible, position, onPositionChange]);
 
   // Keep toolbar inside viewport on window resize
   useEffect(() => {
     const handleResize = () => {
       if (!position || !toolbarRef.current) return;
-      const rect = toolbarRef.current.getBoundingClientRect();
-      const maxX = Math.max(12, window.innerWidth - rect.width - 12);
-      const maxY = Math.max(12, window.innerHeight - rect.height - 12);
+      const el = toolbarRef.current;
+      const maxX = Math.max(12, window.innerWidth - el.offsetWidth - 12);
+      const maxY = Math.max(12, window.innerHeight - el.offsetHeight - 12);
       const clampedX = Math.min(Math.max(12, position.x), maxX);
       const clampedY = Math.min(Math.max(12, position.y), maxY);
       if (clampedX !== position.x || clampedY !== position.y) {
@@ -139,10 +150,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, [position, onPositionChange]);
 
-  const startDrag = (e: React.PointerEvent) => {
-    // Only drag when grabbing grip or empty bar background (not buttons)
+  const startDrag = (e: React.PointerEvent, fromGrip = false) => {
     const target = e.target as HTMLElement;
-    if (target.closest('button')) return;
+    if (!fromGrip && target.closest('button')) return;
     const el = toolbarRef.current;
     if (!el) return;
     e.preventDefault();
@@ -174,160 +184,178 @@ export const Toolbar: React.FC<ToolbarProps> = ({
     window.addEventListener('pointerup', onPointerUp, true);
   };
 
-  const tooltipBelow = position ? position.y < 68 : false;
+  const tooltipBelow = position ? position.y < 72 : false;
 
-  const style: React.CSSProperties = position
+  const anchorStyle: React.CSSProperties = position
     ? { left: `${position.x}px`, top: `${position.y}px` }
-    : { left: '50%', bottom: '22px', transform: 'translateX(-50%)' };
+    : { left: `${Math.max(12, Math.round((window.innerWidth - 460) / 2))}px`, top: `${Math.max(12, window.innerHeight - 72)}px` };
 
   return (
-    <div
-      ref={toolbarRef}
-      data-testid="wl-toolbar"
-      data-web-lego-ui="true"
-      className={`wl-toolbar${isDragging ? ' dragging' : ''}`}
-      style={style}
-      onPointerDown={startDrag}
-      onClick={(e) => e.stopPropagation()}
-    >
+    <MacGenieWrapper visible={visible} anchorStyle={anchorStyle}>
       <div
-        className="wl-drag-grip"
-        data-testid="wl-toolbar-grip"
-        title="Drag toolbar"
+        ref={toolbarRef}
+        data-testid="wl-toolbar"
+        data-web-lego-ui="true"
+        className={`wl-toolbar${isDragging ? ' dragging' : ''}`}
+        onPointerDown={(e) => startDrag(e, false)}
+        onClick={(e) => e.stopPropagation()}
       >
-        <GripVertical size={13} strokeWidth={1.8} />
+        {/* Group 1: Core interaction tools */}
+        <ToolButton
+          id="select"
+          label="Select Element"
+          shortcut="1"
+          active={activeTool === 'select'}
+          tooltipBelow={tooltipBelow}
+          onClick={() => onSelectTool('select')}
+        >
+          <MousePointer2 size={17} strokeWidth={2} />
+        </ToolButton>
+
+        <ToolButton
+          id="move"
+          label="Move Element"
+          shortcut="2"
+          active={activeTool === 'move'}
+          tooltipBelow={tooltipBelow}
+          onClick={() => onSelectTool('move')}
+        >
+          <Move size={17} strokeWidth={2} />
+        </ToolButton>
+
+        <ToolButton
+          id="resize"
+          label="Resize Element"
+          shortcut="3"
+          active={activeTool === 'resize'}
+          tooltipBelow={tooltipBelow}
+          onClick={() => onSelectTool('resize')}
+        >
+          <Scaling size={17} strokeWidth={2} />
+        </ToolButton>
+
+        <div className="wl-sep" />
+
+        {/* Group 2: Hide & Visual Style */}
+        <ToolButton
+          id="hide"
+          label="Hide Element"
+          shortcut="H"
+          active={activeTool === 'hide'}
+          tooltipBelow={tooltipBelow}
+          onClick={() => onSelectTool('hide')}
+        >
+          <EyeOff size={17} strokeWidth={2} />
+        </ToolButton>
+
+        <ToolButton
+          id="style"
+          label="Style Editor"
+          shortcut="S"
+          active={activeTool === 'style'}
+          tooltipBelow={tooltipBelow}
+          onClick={() => onSelectTool('style')}
+        >
+          <Palette size={17} strokeWidth={2} />
+        </ToolButton>
+
+        <div className="wl-sep" />
+
+        {/* Group 3: History & Save */}
+        <ToolButton
+          id="undo"
+          label="Undo"
+          shortcut="Ctrl+Z"
+          disabled={!canUndo}
+          tooltipBelow={tooltipBelow}
+          onClick={onUndo}
+        >
+          <Undo2 size={17} strokeWidth={2} />
+        </ToolButton>
+
+        <ToolButton
+          id="redo"
+          label="Redo"
+          shortcut="Ctrl+Y"
+          disabled={!canRedo}
+          tooltipBelow={tooltipBelow}
+          onClick={onRedo}
+        >
+          <Redo2 size={17} strokeWidth={2} />
+        </ToolButton>
+
+        <ToolButton
+          id="save"
+          label={isDirty ? 'Save Changes (Unsaved)' : hasSavedData ? 'Saved' : 'Save Page'}
+          tooltipBelow={tooltipBelow}
+          badge={
+            isDirty ? (
+              <span className="wl-status-dot" data-testid="wl-dirty-dot" />
+            ) : hasSavedData ? (
+              <span className="wl-status-dot saved" data-testid="wl-saved-dot" />
+            ) : null
+          }
+          onClick={onSave}
+        >
+          <Save size={17} strokeWidth={2} />
+        </ToolButton>
+
+        <div className="wl-sep" />
+
+        {/* Group 4: Settings */}
+        <ToolButton
+          id="settings"
+          label="Settings, Hidden & Themes"
+          active={settingsOpen}
+          tooltipBelow={tooltipBelow}
+          badge={
+            hiddenCount > 0 ? (
+              <span className="wl-badge-count" data-testid="wl-hidden-count">
+                {hiddenCount}
+              </span>
+            ) : undefined
+          }
+          onClick={onToggleSettings}
+        >
+          <Settings size={17} strokeWidth={2} />
+        </ToolButton>
+
+        <div className="wl-sep" />
+
+        {/* Group 5: Utility / Toolbar Actions (Move Toolbar + Close Toolbar) */}
+        <div
+          className="wl-btn-wrap"
+          onMouseEnter={() => setDragHovered(true)}
+          onMouseLeave={() => setDragHovered(false)}
+        >
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Move Toolbar"
+            className="wl-drag-grip"
+            data-testid="wl-toolbar-grip"
+            onPointerDown={(e) => startDrag(e, true)}
+          >
+            <GripVertical size={17} strokeWidth={2} />
+          </div>
+          {dragHovered && !isDragging && (
+            <div className={`wl-tooltip${tooltipBelow ? ' below' : ''}`} role="tooltip">
+              <span>Move Toolbar</span>
+            </div>
+          )}
+        </div>
+
+        <ToolButton
+          id="close"
+          label="Close Web Lego"
+          shortcut="Esc"
+          danger
+          tooltipBelow={tooltipBelow}
+          onClick={onClose}
+        >
+          <X size={17} strokeWidth={2} />
+        </ToolButton>
       </div>
-
-      {/* Group 1: Core interaction tools */}
-      <ToolButton
-        id="select"
-        label="Select Element"
-        shortcut="1"
-        active={activeTool === 'select'}
-        tooltipBelow={tooltipBelow}
-        onClick={() => onSelectTool('select')}
-      >
-        <MousePointer2 size={15} strokeWidth={1.8} />
-      </ToolButton>
-
-      <ToolButton
-        id="move"
-        label="Move Element"
-        shortcut="2"
-        active={activeTool === 'move'}
-        tooltipBelow={tooltipBelow}
-        onClick={() => onSelectTool('move')}
-      >
-        <Move size={15} strokeWidth={1.8} />
-      </ToolButton>
-
-      <ToolButton
-        id="resize"
-        label="Resize Element"
-        shortcut="3"
-        active={activeTool === 'resize'}
-        tooltipBelow={tooltipBelow}
-        onClick={() => onSelectTool('resize')}
-      >
-        <Scaling size={15} strokeWidth={1.8} />
-      </ToolButton>
-
-      <div className="wl-sep" />
-
-      {/* Group 2: Hide & Visual Style */}
-      <ToolButton
-        id="hide"
-        label="Hide Element"
-        shortcut="H"
-        active={activeTool === 'hide'}
-        tooltipBelow={tooltipBelow}
-        onClick={() => onSelectTool('hide')}
-      >
-        <EyeOff size={15} strokeWidth={1.8} />
-      </ToolButton>
-
-      <ToolButton
-        id="style"
-        label="Style Editor"
-        shortcut="S"
-        active={activeTool === 'style'}
-        tooltipBelow={tooltipBelow}
-        onClick={() => onSelectTool('style')}
-      >
-        <Palette size={15} strokeWidth={1.8} />
-      </ToolButton>
-
-      <div className="wl-sep" />
-
-      {/* Group 3: History & Save */}
-      <ToolButton
-        id="undo"
-        label="Undo"
-        shortcut="Ctrl+Z"
-        disabled={!canUndo}
-        tooltipBelow={tooltipBelow}
-        onClick={onUndo}
-      >
-        <Undo2 size={15} strokeWidth={1.8} />
-      </ToolButton>
-
-      <ToolButton
-        id="redo"
-        label="Redo"
-        shortcut="Ctrl+Y"
-        disabled={!canRedo}
-        tooltipBelow={tooltipBelow}
-        onClick={onRedo}
-      >
-        <Redo2 size={15} strokeWidth={1.8} />
-      </ToolButton>
-
-      <ToolButton
-        id="save"
-        label={isDirty ? 'Save Changes (Unsaved)' : hasSavedData ? 'Saved' : 'Save Page'}
-        tooltipBelow={tooltipBelow}
-        badge={
-          isDirty ? (
-            <span className="wl-status-dot" data-testid="wl-dirty-dot" />
-          ) : hasSavedData ? (
-            <span className="wl-status-dot saved" data-testid="wl-saved-dot" />
-          ) : null
-        }
-        onClick={onSave}
-      >
-        <Save size={15} strokeWidth={1.8} />
-      </ToolButton>
-
-      <div className="wl-sep" />
-
-      {/* Group 4: Settings & Close */}
-      <ToolButton
-        id="settings"
-        label="Settings, Hidden & Themes"
-        active={settingsOpen}
-        tooltipBelow={tooltipBelow}
-        badge={
-          hiddenCount > 0 ? (
-            <span className="wl-badge-count" data-testid="wl-hidden-count">
-              {hiddenCount}
-            </span>
-          ) : undefined
-        }
-        onClick={onToggleSettings}
-      >
-        <Settings size={15} strokeWidth={1.8} />
-      </ToolButton>
-
-      <ToolButton
-        id="close"
-        label="Close Web Lego"
-        shortcut="Esc"
-        danger
-        tooltipBelow={tooltipBelow}
-        onClick={onClose}
-      >
-        <X size={15} strokeWidth={1.9} />
-      </ToolButton>
-    </div>
+    </MacGenieWrapper>
   );
 };

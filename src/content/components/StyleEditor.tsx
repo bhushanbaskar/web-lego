@@ -12,6 +12,7 @@ import { readComputedStyleDefaults } from '../editor';
 import { getElementLabel } from '../identifier';
 import { ColorPicker } from './ColorPicker';
 import { RectBox } from './Overlays';
+import { RangeSlider } from './RangeSlider';
 
 interface StyleEditorProps {
   selectedEl: HTMLElement | null;
@@ -254,16 +255,13 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <div className="wl-row">
             <span className="wl-field-label">Font Size</span>
             <div className="wl-control-group">
-              <input
-                type="range"
+              <RangeSlider
                 min={10}
                 max={72}
-                aria-label="Font size slider"
-                className="wl-range"
-                value={Math.min(72, Math.max(10, fontSize))}
-                onChange={(e) =>
-                  onUpdateStyle({ fontSize: `${e.target.value}px` }, 'fontSize')
-                }
+                value={fontSize}
+                ariaLabel="Font size slider"
+                testId="wl-slider-font-size"
+                onChange={(v) => onUpdateStyle({ fontSize: `${v}px` }, 'fontSize')}
               />
               <input
                 type="number"
@@ -334,16 +332,13 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <div className="wl-row">
             <span className="wl-field-label">Radius</span>
             <div className="wl-control-group">
-              <input
-                type="range"
+              <RangeSlider
                 min={0}
                 max={48}
-                aria-label="Border radius slider"
-                className="wl-range"
-                value={Math.min(48, Math.max(0, borderRadius))}
-                onChange={(e) =>
-                  onUpdateStyle({ borderRadius: `${e.target.value}px` }, 'borderRadius')
-                }
+                value={borderRadius}
+                ariaLabel="Border radius slider"
+                testId="wl-slider-radius"
+                onChange={(v) => onUpdateStyle({ borderRadius: `${v}px` }, 'borderRadius')}
               />
               <input
                 type="number"
@@ -366,16 +361,13 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <div className="wl-row">
             <span className="wl-field-label">Border Width</span>
             <div className="wl-control-group">
-              <input
-                type="range"
+              <RangeSlider
                 min={0}
                 max={16}
-                aria-label="Border width slider"
-                className="wl-range"
-                value={Math.min(16, Math.max(0, borderWidth))}
-                onChange={(e) =>
-                  onUpdateStyle({ borderWidth: `${e.target.value}px` }, 'borderWidth')
-                }
+                value={borderWidth}
+                ariaLabel="Border width slider"
+                testId="wl-slider-border-width"
+                onChange={(v) => onUpdateStyle({ borderWidth: `${v}px` }, 'borderWidth')}
               />
               <input
                 type="number"
@@ -422,19 +414,13 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <div className="wl-row">
             <span className="wl-field-label">Opacity</span>
             <div className="wl-control-group">
-              <input
-                type="range"
+              <RangeSlider
                 min={10}
                 max={100}
-                aria-label="Opacity slider"
-                className="wl-range"
-                value={Math.min(100, Math.max(10, opacityPct))}
-                onChange={(e) =>
-                  onUpdateStyle(
-                    { opacity: String(Number(e.target.value) / 100) },
-                    'opacity'
-                  )
-                }
+                value={opacityPct}
+                ariaLabel="Opacity slider"
+                testId="wl-slider-opacity"
+                onChange={(v) => onUpdateStyle({ opacity: String(v / 100) }, 'opacity')}
               />
               <input
                 type="number"
@@ -476,16 +462,13 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <div className="wl-row">
             <span className="wl-field-label">Padding</span>
             <div className="wl-control-group">
-              <input
-                type="range"
+              <RangeSlider
                 min={0}
                 max={64}
-                aria-label="Padding slider"
-                className="wl-range"
-                value={Math.min(64, Math.max(0, padding))}
-                onChange={(e) =>
-                  onUpdateStyle({ padding: `${e.target.value}px` }, 'padding')
-                }
+                value={padding}
+                ariaLabel="Padding slider"
+                testId="wl-slider-padding"
+                onChange={(v) => onUpdateStyle({ padding: `${v}px` }, 'padding')}
               />
               <input
                 type="number"
@@ -508,16 +491,13 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <div className="wl-row">
             <span className="wl-field-label">Margin</span>
             <div className="wl-control-group">
-              <input
-                type="range"
+              <RangeSlider
                 min={0}
                 max={64}
-                aria-label="Margin slider"
-                className="wl-range"
-                value={Math.min(64, Math.max(0, margin))}
-                onChange={(e) =>
-                  onUpdateStyle({ margin: `${e.target.value}px` }, 'margin')
-                }
+                value={margin}
+                ariaLabel="Margin slider"
+                testId="wl-slider-margin"
+                onChange={(v) => onUpdateStyle({ margin: `${v}px` }, 'margin')}
               />
               <input
                 type="number"

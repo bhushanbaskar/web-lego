@@ -141,7 +141,7 @@ async function main() {
     }
     record('Every tool (select, move, resize, hide, style) toggles on/off cleanly', true);
 
-    // ISSUE 2 CHECK 3: Switch directly between tools
+    // Switching directly between tools & Keyboard Shortcut Active-State synchronization
     await page.locator('[data-testid="wl-btn-select"]').click();
     assert.equal(await page.locator('[data-testid="wl-btn-select"]').getAttribute('aria-pressed'), 'true');
     await page.locator('[data-testid="wl-btn-move"]').click();
@@ -150,8 +150,50 @@ async function main() {
     await page.locator('[data-testid="wl-btn-resize"]').click();
     assert.equal(await page.locator('[data-testid="wl-btn-move"]').getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('[data-testid="wl-btn-resize"]').getAttribute('aria-pressed'), 'true');
-    await page.locator('[data-testid="wl-btn-resize"]').click();
-    record('Switching directly between tools maintains single active tool', true);
+
+    // Keyboard shortcut switching after mouse click must NEVER highlight two buttons
+    for (const [key, expectedId] of [
+      ['2', 'move'],
+      ['3', 'resize'],
+      ['h', 'hide'],
+      ['s', 'style'],
+      ['1', 'select'],
+    ]) {
+      await page.keyboard.press(key);
+      const activeIds = await page
+        .locator('#web-lego-root .wl-tool-btn.active')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
+      assert.deepEqual(activeIds, [`wl-btn-${expectedId}`], `Shortcut "${key}" should highlight only ${expectedId}`);
+      const focusedCount = await page
+        .locator('#web-lego-root .wl-tool-btn:focus')
+        .count();
+      assert.equal(focusedCount, 0, 'No previous tool button should retain focus ring after shortcut');
+    }
+    await page.locator('[data-testid="wl-btn-select"]').click(); // toggle off
+    record('Switching directly between tools (mouse & keyboard) highlights only active tool', true);
+
+    // Verify toolbar utility grouping (Move Toolbar near Close), size, and Inter Variable font
+    const settingsBox = await page.locator('[data-testid="wl-btn-settings"]').boundingBox();
+    const utilGripBox = await page.locator('[data-testid="wl-toolbar-grip"]').boundingBox();
+    const closeBox = await page.locator('[data-testid="wl-btn-close"]').boundingBox();
+    const barSize = await toolbar.boundingBox();
+    assert(settingsBox && utilGripBox && closeBox && barSize);
+    assert(utilGripBox.x > settingsBox.x && utilGripBox.x < closeBox.x, 'Move Toolbar grip must sit near Close at end of toolbar');
+    assert(barSize.height >= 46, `Expected slightly larger toolbar height >= 46px, got ${barSize.height}`);
+
+    const fontInfo = await toolbar.evaluate(async (el) => {
+      await document.fonts.ready;
+      const loadedFaces = Array.from(document.fonts)
+        .filter((f) => f.family.includes('Inter Variable'))
+        .map((f) => f.status);
+      return {
+        fontFamily: getComputedStyle(el).fontFamily,
+        loadedFaces,
+      };
+    });
+    assert(fontInfo.fontFamily.includes('Inter Variable'), `Expected Inter Variable, got ${fontInfo.fontFamily}`);
+    assert(fontInfo.loadedFaces.includes('loaded'), `Inter Variable font should be loaded: ${JSON.stringify(fontInfo)}`);
+    record('Toolbar utility ordering, upgraded dimensions, and Inter Variable font verified', true);
 
     // Verify Shadow DOM CSS isolation against aggressive host button CSS
     const selectBtnBg = await page.locator('[data-testid="wl-btn-select"]').evaluate((el) => {
@@ -268,7 +310,7 @@ async function main() {
     const popover = page.locator('[data-testid="wl-style-bg-popover"]');
     await popover.waitFor({ state: 'visible' });
     const popoverBg = await popover.evaluate((el) => getComputedStyle(el).backgroundColor);
-    assert.equal(popoverBg, 'rgb(24, 24, 27)', `Expected dark charcoal popover, got ${popoverBg}`);
+    assert.equal(popoverBg, 'rgb(30, 30, 30)', `Expected Notion dark popover, got ${popoverBg}`);
 
     // Test preset swatch & SV canvas inside custom color picker, plus manual HEX input
     await page.locator('[data-testid="wl-style-bg-preset-3b82f6"]').click();
@@ -280,7 +322,17 @@ async function main() {
     await page.locator('[data-testid="wl-style-color"]').fill('#f8fafc');
     await page.locator('[data-testid="wl-style-radius"]').fill('24');
     await page.locator('[data-testid="wl-style-shadow"]').selectOption('0 18px 40px rgba(0, 0, 0, 0.28)');
-    record('Custom dark color picker (popover, swatches, HEX) & style controls work', true);
+
+    // Test upgraded Radix RangeSlider thumb interaction (keyboard ArrowRight increases radius 24 -> 25px)
+    const radiusSliderThumb = page.locator('[data-testid="wl-slider-radius"] [role="slider"]');
+    await radiusSliderThumb.focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(
+      await card.evaluate((el) => getComputedStyle(el).borderRadius),
+      '25px',
+      'Upgraded Radix RangeSlider should update element borderRadius live'
+    );
+    record('Custom dark color picker, upgraded Radix RangeSlider & style controls work', true);
 
     // ISSUE 4 CHECK: Font size on parent card updates nested h2, p, span, button + Undo/Redo + Reset
     const readNestedSizes = () =>
@@ -452,9 +504,11 @@ async function main() {
     assert.equal(parentIdAfterReset, 'clipped-container');
     record('Reset Page restores original styles, visibility, and DOM parent', true);
 
-    // Close Web Lego -> verify normal links, videos, checkboxes, buttons & forms work
+    // Close Web Lego -> verify Mac Genie exit animation completes & removes toolbar cleanly
     await page.locator('[data-testid="wl-btn-close"]').click();
-    await toolbar.waitFor({ state: 'hidden' });
+    // Immediately on close click, genie exit wrapper begins animating (still briefly in DOM) then detaches
+    await toolbar.waitFor({ state: 'hidden', timeout: 3000 });
+    record('Mac Genie toolbar exit animation completes cleanly', true);
 
     await page.locator('#agree-checkbox').click();
     assert.equal(await page.locator('#agree-checkbox').isChecked(), true);
