@@ -2,8 +2,8 @@
 
 **Tagline:** The internet is your canvas. Build the web your way.  
 **Last Updated:** 2026-12-13  
-**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 492.77 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
-**E2E Verification:** `npm run test:e2e` — **30/30 checks passed** in Chromium with unpacked extension loaded
+**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 506.98 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
+**E2E Verification:** `npm run test:e2e` — **31/31 checks passed** in Chromium with unpacked extension loaded
 
 ---
 
@@ -25,10 +25,10 @@
 | P0.3 | Shadow DOM isolation | VERIFIED | Verified against aggressive host CSS (`button { background: red !important }`) |
 | P0.4 | Element hover and selection | VERIFIED | Hover highlight, click selection, outside-click deselect, capture-phase host guard |
 | P0.5 | Move elements (overlay-based unclipped drag) | VERIFIED | `document.body`/`html` portal + flow placeholder escapes `overflow: hidden` ancestors |
-| P0.6 | Resize elements | VERIFIED | 8-point resize handles with 20px min clamping and anchor preservation |
+| P0.6 | Resize elements | VERIFIED | 8-point resize handles strictly scoped to `Resize` mode; directional H/V/corner resizing & anchor preservation |
 | P0.7 | Hide elements | VERIFIED | Toggleable `Hide` tool + `H` shortcut, non-destructive `display: none !important` |
 | P0.8 | Restore hidden elements (single & all) | VERIFIED | Settings drawer lists hidden elements with individual and Restore All actions |
-| P0.9 | Visual Style Editor (custom dark color picker + nested font size) | VERIFIED | Custom HSV dark color picker, descendant font-size propagation, typography/shape/spacing |
+| P0.9 | Visual Style Editor (custom dark color picker, unit inputs, DarkSelect, nested font size) | VERIFIED | Custom HSV dark color picker, compact `px` numeric fields, animated `DarkSelect` dropdowns, `Opacity` slider, descendant font-size propagation |
 | P0.10 | Save customizations | VERIFIED | Stored in `chrome.storage.local` keyed by normalized page URL |
 | P0.11 | Persistence after refresh | VERIFIED | Restores styles, nested font sizes, hidden elements, and unclipped portal moves |
 | P0.12 | Reset (element & full page) | VERIFIED | Lossless per-property & descendant baseline restoration + DOM parent restore |
@@ -55,6 +55,10 @@
 | BF.4 | Nested descendant font-size propagation | VERIFIED | Propagates to nested `h1-h6, p, span, button` with baseline Undo/Redo & Reset |
 | BF.5 | Capture-phase link/video/button/checkbox guard | VERIFIED | Blocks host actions while editing tool active; normal behavior restored when inactive |
 | BF.6 | Hide Element regression fix | VERIFIED | Clean Hide mode entry, stale hover clear, UA-shadow fallback, single & bulk restore, Undo/Redo, refresh & reset |
+| BF.7 | Select & Resize tool interaction separation | VERIFIED | Select never shows resize handles or moves/resizes on drag; Resize shows all 8 handles only while active, enforces directional corner/H/V resizing, and ignores body drags |
+| BF.8 | Editable numeric unit inputs replace numeric sliders | VERIFIED | `Font Size`, `Border Width`, `Border Radius`, `Padding`, and `Margin` use bounded `px` numeric inputs with live update, Undo/Redo, and Reset; `Opacity` stays a slider |
+| BF.9 | Smooth Shadow DOM dropdowns (`DarkSelect`) | VERIFIED | Custom dark animated dropdowns with keyboard navigation, outside-click dismissal, upward/downward flip, and sibling coordination |
+| BF.10 | Global Theme Presets specificity & persistence | VERIFIED | All 6 themes + `Original` apply reliably across cards/headings/text/links/borders/inputs/buttons without leaking into Web Lego UI; clean replacement, Undo/Redo, Save/Reload & Reset verified |
 
 ## UI Polish, Toolbar Refinement & Animation Upgrade (All Verified)
 
@@ -66,7 +70,7 @@
 | UP.4 | Hover-Reveal Move Ear & macOS Uplift | VERIFIED | Darker black (`#0a0a0b`) `Move Toolbar` ear slides from behind `×` on hover; `motion/react` dock uplift wave |
 | UP.5 | Inter Variable Typography | VERIFIED | Self-hosted `@fontsource-variable/inter` (`100..900`) registered for Shadow DOM |
 | UP.6 | Mac Genie Toolbar Animation | VERIFIED | `motion/react` `AnimatePresence` + dock radial glow (`prefers-reduced-motion` aware) |
-| UP.7 | Upgraded Range Slider | VERIFIED | `@radix-ui/react-slider` styled in Notion dark theme across all 6 Style Editor sliders |
+| UP.7 | Upgraded Range Slider | VERIFIED | `@radix-ui/react-slider` styled in Notion dark theme for `Opacity` (numeric box properties migrated to `px` inputs in `BF.8`) |
 
 ---
 
@@ -80,7 +84,7 @@ Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` acros
 | 2 | Initial state has no active editing tool and leaves page normal | PASS |
 | 3 | Every tool (`select`, `move`, `resize`, `hide`, `style`) toggles on/off cleanly | PASS |
 | 4 | Switching directly between tools (mouse & keyboard) highlights only active tool | PASS |
-| 5 | Toolbar utility ordering, upgraded dimensions, and Inter Variable font verified | PASS |
+| 5 | Hover-reveal Move ear, macOS uplift animation, dimensions & Inter Variable verified | PASS |
 | 6 | Shadow DOM isolates toolbar from host CSS | PASS |
 | 7 | Toolbar drag-to-reposition works | PASS |
 | 8 | Hover highlights webpage element when tool active | PASS |
@@ -89,23 +93,24 @@ Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` acros
 | 11 | Buttons and checkboxes do not trigger host handlers during selection | PASS |
 | 12 | Nested element & Parent step-up selection works | PASS |
 | 13 | Move outside `overflow: hidden` parent avoids clipping, stays above content & preserves flow | PASS |
-| 14 | Resize element via handle works | PASS |
-| 15 | Custom dark color picker, upgraded Radix RangeSlider & style controls work | PASS |
-| 16 | Font size on parent updates nested headings, paragraphs, spans & buttons | PASS |
-| 17 | Undo and Redo restore and reapply nested typography | PASS |
-| 18 | Reset Style restores original nested font sizes | PASS |
-| 19 | Hide tool activates, removes layout space, and supports hover+click & H shortcut | PASS |
-| 20 | Hidden-elements list updates and individual restore works | PASS |
-| 21 | Restore All brings back every hidden element | PASS |
-| 22 | Undo and Redo work with hide and restore | PASS |
-| 23 | Normal page interactions work when Hide tool is deactivated | PASS |
-| 24 | Saved layout, unclipped move, nested typography & hidden state survive refresh | PASS |
-| 25 | Reset Page restores original styles, visibility, and DOM parent | PASS |
-| 26 | Mac Genie toolbar exit animation completes cleanly | PASS |
-| 27 | Links, video playback, checkboxes, buttons & forms work normally when inactive | PASS |
-| 28 | Global Theme Preset & URL scoping work across pages | PASS |
-| 29 | Dashboard page edit, save & reload restoration works | PASS |
-| 30 | Zero console/page errors across all 3 pages | PASS |
+| 14 | Select highlights/selects without resize handles or dragging movement | PASS |
+| 15 | Resize displays 8 handles, supports H/V/corner directions, ignores body drag, and toggles cleanly | PASS |
+| 16 | Numeric unit inputs, custom `DarkSelect` dropdowns & color picker work cleanly | PASS |
+| 17 | Font size on parent updates nested headings, paragraphs, spans & buttons | PASS |
+| 18 | Undo and Redo restore and reapply nested typography | PASS |
+| 19 | Reset Style restores original nested font sizes | PASS |
+| 20 | Hide tool activates, removes layout space, and supports hover+click & H shortcut | PASS |
+| 21 | Hidden-elements list updates and individual restore works | PASS |
+| 22 | Restore All brings back every hidden element | PASS |
+| 23 | Undo and Redo work with hide and restore | PASS |
+| 24 | Normal page interactions work when Hide tool is deactivated | PASS |
+| 25 | Saved layout, unclipped move, nested typography & hidden state survive refresh | PASS |
+| 26 | Reset Page restores original styles, visibility, and DOM parent | PASS |
+| 27 | Mac Genie toolbar exit animation completes cleanly | PASS |
+| 28 | Links, video playback, checkboxes, buttons & forms work normally when inactive | PASS |
+| 29 | All 6 Global Theme Presets, Original restore, Undo/Redo, Save/Reload & isolation verified | PASS |
+| 30 | Dashboard page edit, save & reload restoration works | PASS |
+| 31 | Zero console/page errors across all 3 pages | PASS |
 
 ---
 

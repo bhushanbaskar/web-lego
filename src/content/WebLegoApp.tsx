@@ -787,6 +787,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
   const handleSelectTheme = useCallback(
     (preset: ThemePresetId) => {
+      if (stateRef.current.themePreset === preset) return;
       const next = cloneSnapshot({
         elements: stateRef.current.elements,
         themePreset: stateRef.current.themePreset,

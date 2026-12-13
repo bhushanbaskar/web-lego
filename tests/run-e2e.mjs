@@ -409,6 +409,10 @@ async function main() {
 
     await page.locator('[data-testid="wl-style-bg-preset-3b82f6"]').click();
     assert.equal(await card.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(59, 130, 246)');
+    // Click outside popover (on panel header) to verify outside-click dismissal
+    await page.locator('[data-testid="wl-style-panel"] .wl-panel-header').click({ position: { x: 20, y: 12 } });
+    await popover.waitFor({ state: 'hidden' });
+
     await page.locator('[data-testid="wl-style-bg"]').fill('#1e293b');
     await page.locator('[data-testid="wl-style-color"]').fill('#f8fafc');
 

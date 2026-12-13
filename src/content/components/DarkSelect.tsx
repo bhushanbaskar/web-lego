@@ -50,14 +50,18 @@ export const DarkSelect: React.FC<DarkSelectProps> = ({
     const idx = Math.max(0, options.findIndex((o) => o.value === value));
     setHighlightedIndex(idx);
 
-    const handleOutside = (e: PointerEvent) => {
+    const handleOutside = (e: Event) => {
       if (!wrapRef.current) return;
       if (!e.composedPath().includes(wrapRef.current)) {
         setOpen(false);
       }
     };
     window.addEventListener('pointerdown', handleOutside, true);
-    return () => window.removeEventListener('pointerdown', handleOutside, true);
+    window.addEventListener('focusin', handleOutside, true);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutside, true);
+      window.removeEventListener('focusin', handleOutside, true);
+    };
   }, [open, options, value]);
 
   const toggleOpen = () => {

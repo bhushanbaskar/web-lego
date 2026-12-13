@@ -116,15 +116,18 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    const handleOutside = (e: PointerEvent) => {
+    const handleOutside = (e: Event) => {
       if (!containerRef.current) return;
-      const path = e.composedPath();
-      if (!path.includes(containerRef.current)) {
+      if (!e.composedPath().includes(containerRef.current)) {
         setOpen(false);
       }
     };
     window.addEventListener('pointerdown', handleOutside, true);
-    return () => window.removeEventListener('pointerdown', handleOutside, true);
+    window.addEventListener('focusin', handleOutside, true);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutside, true);
+      window.removeEventListener('focusin', handleOutside, true);
+    };
   }, [open]);
 
   const updateSvFromPointer = (clientX: number, clientY: number) => {
