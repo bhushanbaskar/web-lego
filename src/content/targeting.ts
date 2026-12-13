@@ -1,9 +1,4 @@
-import {
-  getCleanClasses,
-  isEligibleElement,
-  isExtensionUI,
-  SVG_CHILD_TAGS,
-} from './identifier';
+import { isEligibleElement, isExtensionUI, SVG_CHILD_TAGS } from './identifier';
 
 const INTERACTIVE_TAGS = new Set([
   'button',
@@ -13,29 +8,6 @@ const INTERACTIVE_TAGS = new Set([
   'textarea',
   'summary',
   'label',
-]);
-
-const MEDIA_TAGS = new Set(['img', 'video', 'audio', 'canvas', 'picture', 'svg']);
-
-const SEMANTIC_CONTENT_TAGS = new Set([
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-  'p',
-  'li',
-  'dt',
-  'dd',
-  'td',
-  'th',
-  'blockquote',
-  'pre',
-  'code',
-  'figcaption',
-  'strong',
-  'em',
 ]);
 
 const INLINE_FORMATTING_TAGS = new Set([
@@ -53,9 +25,17 @@ const INLINE_FORMATTING_TAGS = new Set([
   'font',
 ]);
 
-export interface SmartTargetResult {
-  target: HTMLElement | null;
-  candidates: HTMLElement[];
+const SWAP_SLOT_ATTR = 'data-web-lego-swap-slot';
+const SWAP_ITEM_ATTR = 'data-web-lego-swap-item';
+
+export interface NavigatorCapabilities {
+  canGoUp: boolean;
+  canGoDown: boolean;
+  canGoLeft: boolean;
+  canGoRight: boolean;
+  siblingIndex: number;
+  siblingCount: number;
+  childCount: number;
 }
 
 function hasDirectNonWhitespaceText(el: HTMLElement): boolean {
@@ -81,20 +61,6 @@ function hasVisualBox(cs: CSSStyleDeclaration): boolean {
   return hasBg || hasBgImage || hasBorder || hasShadow;
 }
 
-function hasSemanticAttributes(el: HTMLElement): boolean {
-  if (el.id && !/^:r[0-9a-z]+:$/i.test(el.id)) return true;
-  if (
-    el.hasAttribute('data-testid') ||
-    el.hasAttribute('data-test') ||
-    el.hasAttribute('data-cy') ||
-    el.hasAttribute('aria-label') ||
-    el.hasAttribute('role')
-  ) {
-    return true;
-  }
-  return getCleanClasses(el).length > 0;
-}
-
 function isInteractiveElement(el: HTMLElement): boolean {
   const tag = el.tagName.toLowerCase();
   if (INTERACTIVE_TAGS.has(tag)) return true;
@@ -102,10 +68,20 @@ function isInteractiveElement(el: HTMLElement): boolean {
   if (role === 'button' || role === 'link' || role === 'tab' || role === 'menuitem') {
     return true;
   }
-  if (el.hasAttribute('onclick')) return true;
-  return false;
+  return el.hasAttribute('onclick');
 }
 
+function isSwapyInfrastructure(el: Element): boolean {
+  return (
+    el.hasAttribute(SWAP_SLOT_ATTR) ||
+    (el.hasAttribute('data-swapy-slot') && !el.hasAttribute(SWAP_ITEM_ATTR))
+  );
+}
+
+/**
+ * Checks whether an absolutely/fixed positioned element acts solely as a
+ * full-parent invisible click/overlay mask with no visual styling or content.
+ */
 function isTransparentOverlay(el: HTMLElement, cs: CSSStyleDeclaration): boolean {
   if (cs.position !== 'absolute' && cs.position !== 'fixed') return false;
   if (hasDirectNonWhitespaceText(el) || hasVisualBox(cs)) return false;
@@ -120,147 +96,40 @@ function isTransparentOverlay(el: HTMLElement, cs: CSSStyleDeclaration): boolean
   return er.width >= pr.width * 0.75 && er.height >= pr.height * 0.75;
 }
 
-export function isRedundantSingleChildWrapper(el: HTMLElement): boolean {
+function isInlineInsideSemanticLeaf(el: HTMLElement): HTMLElement | null {
   const tag = el.tagName.toLowerCase();
-  if (tag !== 'div' && tag !== 'span') return false;
-  if (el.children.length !== 1) return false;
-  if (isInteractiveElement(el)) return false;
-  if (hasDirectNonWhitespaceText(el)) return false;
-  if (el.hasAttribute('role') || el.hasAttribute('aria-label')) return false;
-
-  const cs = window.getComputedStyle(el);
-  if (hasVisualBox(cs)) return false;
-
-  const pad =
-    parseFloat(cs.paddingTop) +
-    parseFloat(cs.paddingRight) +
-    parseFloat(cs.paddingBottom) +
-    parseFloat(cs.paddingLeft);
-  if (pad > 2) return false;
-
-  const child = el.firstElementChild;
-  if (!(child instanceof HTMLElement)) return false;
-  const r = el.getBoundingClientRect();
-  const cr = child.getBoundingClientRect();
-  return (
-    Math.abs(r.width - cr.width) <= 4 &&
-    Math.abs(r.height - cr.height) <= 4
-  );
-}
-
-function isInlineInsideSemanticLeaf(el: HTMLElement): boolean {
-  const tag = el.tagName.toLowerCase();
-  if (!INLINE_FORMATTING_TAGS.has(tag)) return false;
+  if (!INLINE_FORMATTING_TAGS.has(tag)) return null;
 
   const parent = el.parentElement;
-  if (!parent || !(parent instanceof HTMLElement)) return false;
+  if (!parent || !(parent instanceof HTMLElement)) return null;
   const parentTag = parent.tagName.toLowerCase();
   const parentIsSemanticLeaf =
     isInteractiveElement(parent) ||
     /^h[1-6]$/.test(parentTag) ||
     parentTag === 'p' ||
     parentTag === 'li';
-  if (!parentIsSemanticLeaf) return false;
+  if (!parentIsSemanticLeaf) return null;
 
   const cs = window.getComputedStyle(el);
-  if (cs.display !== 'inline') return false;
-  if (hasVisualBox(cs) || isInteractiveElement(el)) return false;
-  return true;
+  if (cs.display !== 'inline') return null;
+  if (hasVisualBox(cs) || isInteractiveElement(el)) return null;
+  return isEligibleElement(parent) ? parent : null;
 }
 
-function isTinyDecorative(el: HTMLElement, rect?: DOMRect): boolean {
-  const r = rect ?? el.getBoundingClientRect();
-  return (
-    (r.width < 10 || r.height < 10) &&
-    !hasDirectNonWhitespaceText(el) &&
-    !isInteractiveElement(el) &&
-    el.children.length === 0
-  );
-}
-
-const GENERIC_CONTAINER_TAGS = new Set([
-  'div',
-  'span',
-  'section',
-  'article',
-  'main',
-  'header',
-  'footer',
-  'aside',
-  'nav',
-  'ul',
-  'ol',
-]);
-
-function getSiblingStats(el: HTMLElement): {
-  parentIsFlexOrGrid: boolean;
-  siblingCount: number;
-  hasSimilarSiblings: boolean;
-  parentArea: number;
-} {
-  const parent = el.parentElement;
-  if (!parent || !(parent instanceof HTMLElement)) {
-    return {
-      parentIsFlexOrGrid: false,
-      siblingCount: 1,
-      hasSimilarSiblings: false,
-      parentArea: window.innerWidth * window.innerHeight,
-    };
+function isTinyDecorativeInsideControl(el: HTMLElement): HTMLElement | null {
+  const rect = el.getBoundingClientRect();
+  if (rect.width >= 10 && rect.height >= 10) return null;
+  if (hasDirectNonWhitespaceText(el) || isInteractiveElement(el) || el.children.length > 0) {
+    return null;
   }
-
-  const parentCs = window.getComputedStyle(parent);
-  const parentIsFlexOrGrid =
-    parentCs.display.includes('flex') || parentCs.display.includes('grid');
-  const pr = parent.getBoundingClientRect();
-  const parentArea = Math.max(1, pr.width * pr.height);
-
-  const visibleSiblings = Array.from(parent.children).filter(
-    (c): c is HTMLElement =>
-      c instanceof HTMLElement && !isExtensionUI(c) && isEligibleElement(c)
-  );
-  const siblingCount = visibleSiblings.length;
-
-  const myTag = el.tagName;
-  const myTagLower = myTag.toLowerCase();
-  const myClasses = new Set(getCleanClasses(el));
-  const isGenericTag = GENERIC_CONTAINER_TAGS.has(myTagLower);
-
-  let similar = 0;
-  for (const sib of visibleSiblings) {
-    if (sib === el) continue;
-    const sibClasses = getCleanClasses(sib);
-    if (myClasses.size > 0 && sibClasses.some((c) => myClasses.has(c))) {
-      similar++;
-      continue;
-    }
-    if (!isGenericTag && sib.tagName === myTag) {
-      similar++;
-      continue;
-    }
-    if (parentIsFlexOrGrid && myClasses.size === 0 && sibClasses.length === 0 && sib.tagName === myTag) {
-      similar++;
-    }
+  const control = el.closest('button, a, [role="button"]');
+  if (control instanceof HTMLElement && isEligibleElement(control)) {
+    return control;
   }
-
-  return {
-    parentIsFlexOrGrid,
-    siblingCount,
-    hasSimilarSiblings: similar >= 1,
-    parentArea,
-  };
+  return null;
 }
 
-function getDomDepth(el: HTMLElement): number {
-  let depth = 0;
-  let curr: HTMLElement | null = el;
-  while (curr && curr.tagName.toLowerCase() !== 'html') {
-    depth++;
-    curr = curr.parentElement;
-  }
-  return depth;
-}
-
-function normalizeHitNode(raw: Element): HTMLElement | null {
+function normalizeHitCandidate(raw: Element): HTMLElement | null {
   if (isExtensionUI(raw)) return null;
 
   let current: Element | null = raw;
@@ -273,9 +142,8 @@ function normalizeHitNode(raw: Element): HTMLElement | null {
 
   if (current.tagName.toLowerCase() === 'svg') {
     const interactiveParent = current.closest('button, a, [role="button"]');
-    if (interactiveParent instanceof HTMLElement) {
+    if (interactiveParent instanceof HTMLElement && isEligibleElement(interactiveParent)) {
       const ir = interactiveParent.getBoundingClientRect();
-      // Only promote SVG to interactive parent if it's a button/compact link, not a huge card wrapper
       if (ir.width * ir.height < 90000) {
         current = interactiveParent;
       } else if (current.parentElement) {
@@ -287,108 +155,44 @@ function normalizeHitNode(raw: Element): HTMLElement | null {
   }
 
   if (!(current instanceof HTMLElement)) return null;
-  return isEligibleElement(current) ? current : null;
+  let el: HTMLElement = current;
+
+  if (isSwapyInfrastructure(el)) {
+    const innerItem = el.querySelector(`[${SWAP_ITEM_ATTR}="true"]`);
+    if (innerItem instanceof HTMLElement && isEligibleElement(innerItem)) {
+      el = innerItem;
+    } else {
+      return null;
+    }
+  }
+
+  if (!isEligibleElement(el)) return null;
+
+  const inlineOwner = isInlineInsideSemanticLeaf(el);
+  if (inlineOwner) return inlineOwner;
+
+  const tinyOwner = isTinyDecorativeInsideControl(el);
+  if (tinyOwner) return tinyOwner;
+
+  return el;
 }
 
-function scoreCandidate(
-  el: HTMLElement,
-  hasSmallerEligibleUnderPoint: boolean
-): number {
-  const tag = el.tagName.toLowerCase();
-  const rect = el.getBoundingClientRect();
-  const area = rect.width * rect.height;
-  const viewportArea = Math.max(1, window.innerWidth * window.innerHeight);
-  const cs = window.getComputedStyle(el);
-
-  let score = 0;
-
-  // 1. Base semantic value
-  const interactive = isInteractiveElement(el);
-  const isLargeAnchorCard =
-    tag === 'a' && area > 14000 && Boolean(el.querySelector('h1, h2, h3, h4, img, p, div'));
-
-  if (interactive && !isLargeAnchorCard) {
-    score += 48;
-  } else if (MEDIA_TAGS.has(tag)) {
-    score += 44;
-  } else if (SEMANTIC_CONTENT_TAGS.has(tag)) {
-    score += 40;
-  } else if (
-    el.children.length === 0 &&
-    (hasDirectNonWhitespaceText(el) || hasVisualBox(cs) || hasSemanticAttributes(el))
-  ) {
-    score += 36;
-  } else if (hasDirectNonWhitespaceText(el)) {
-    score += 30;
-  } else if (hasVisualBox(cs) || hasSemanticAttributes(el)) {
-    score += 20;
-  } else {
-    score += 10;
-  }
-
-  // 2. Sibling & layout context priority
-  const sib = getSiblingStats(el);
-  if (!hasSmallerEligibleUnderPoint) {
-    if (sib.parentIsFlexOrGrid && sib.siblingCount >= 2) {
-      score += 18;
-    }
-    if (sib.hasSimilarSiblings && sib.siblingCount >= 2) {
-      score += 14;
-    }
-    if (sib.siblingCount >= 2 && area < sib.parentArea * 0.7) {
-      score += 8;
-    }
-  }
-
-  // 3. Size appropriateness (favor compact meaningful elements over huge containers)
-  if (area <= 100000) {
-    score += 14;
-  } else if (area <= 260000) {
-    score += 4;
-  }
-  if (area > viewportArea * 0.4) {
-    score -= 30;
-  }
-  if (area > viewportArea * 0.7) {
-    score -= 45;
-  }
-
-  // Penalize tiny non-text/non-interactive decorative fragments if a better parent exists
-  if (isTinyDecorative(el, rect)) {
-    score -= 42;
-  }
-
-  // 4. Penalties for decorative / pass-through / overlay wrappers and enclosing containers
-  if (isTransparentOverlay(el, cs)) {
-    score -= 85;
-  }
-  if (isRedundantSingleChildWrapper(el)) {
-    score -= 48;
-  }
-  if (isInlineInsideSemanticLeaf(el)) {
-    score -= 62;
-  }
-  if (hasSmallerEligibleUnderPoint && (GENERIC_CONTAINER_TAGS.has(tag) || isLargeAnchorCard)) {
-    score -= 38;
-  }
-
-  // 5. Mild depth preference among meaningful candidates
-  score += Math.min(24, getDomDepth(el) * 1.4);
-
-  return score;
-}
-
-export function resolveSmartTarget(
+/**
+ * Predictable DOM hit-testing: identifies the actual eligible element under the
+ * pointer while filtering Web Lego UI, non-selectable nodes, transparent overlays,
+ * and internal Swapy slot wrappers. Never promotes to a parent wrapper/container
+ * simply based on bounding box size or layout rules.
+ */
+export function resolveElementAtPoint(
   rawTarget: EventTarget | null,
   clientX?: number,
   clientY?: number
-): SmartTargetResult {
+): HTMLElement | null {
   if (!(rawTarget instanceof Element) || isExtensionUI(rawTarget)) {
-    return { target: null, candidates: [] };
+    return null;
   }
 
-  // Collect raw hit elements at pointer coordinates + rawTarget
-  const hitRoots: Element[] = [];
+  const hitStack: Element[] = [];
   if (
     typeof clientX === 'number' &&
     typeof clientY === 'number' &&
@@ -398,93 +202,187 @@ export function resolveSmartTarget(
     try {
       const stacked = document.elementsFromPoint(clientX, clientY);
       for (const el of stacked) {
-        if (!isExtensionUI(el)) hitRoots.push(el);
+        if (!isExtensionUI(el)) {
+          hitStack.push(el);
+        }
       }
     } catch {
-      // Ignore if coordinates are outside viewport
-    }
-  }
-  if (!hitRoots.includes(rawTarget)) {
-    hitRoots.unshift(rawTarget);
-  }
-
-  // Build ordered unique candidate set from hit elements and their ancestors
-  const seen = new Set<HTMLElement>();
-  const allCandidates: HTMLElement[] = [];
-
-  for (const root of hitRoots) {
-    const startEl = normalizeHitNode(root);
-    let curr: HTMLElement | null = startEl;
-    while (curr) {
-      const tag = curr.tagName.toLowerCase();
-      if (tag === 'body' || tag === 'html') break;
-      if (!seen.has(curr) && isEligibleElement(curr)) {
-        seen.add(curr);
-        allCandidates.push(curr);
-      }
-      curr = curr.parentElement;
+      // Ignore if coordinates fall outside viewport
     }
   }
 
-  if (allCandidates.length === 0) {
-    return { target: null, candidates: [] };
+  if (!hitStack.includes(rawTarget)) {
+    hitStack.unshift(rawTarget);
   }
 
-  let bestTarget = allCandidates[0];
-  let bestScore = -Infinity;
+  let fallbackOverlay: HTMLElement | null = null;
 
-  for (const cand of allCandidates) {
-    const hasSmaller = allCandidates.some(
-      (other) =>
-        other !== cand &&
-        cand.contains(other) &&
-        !isTransparentOverlay(other, window.getComputedStyle(other)) &&
-        !isRedundantSingleChildWrapper(other) &&
-        !isInlineInsideSemanticLeaf(other) &&
-        !isTinyDecorative(other)
-    );
-    const s = scoreCandidate(cand, hasSmaller);
-    if (s > bestScore) {
-      bestScore = s;
-      bestTarget = cand;
+  for (const node of hitStack) {
+    const candidate = normalizeHitCandidate(node);
+    if (!candidate) continue;
+
+    const cs = window.getComputedStyle(candidate);
+    if (cs.pointerEvents === 'none') continue;
+
+    if (isTransparentOverlay(candidate, cs)) {
+      if (!fallbackOverlay) fallbackOverlay = candidate;
+      continue;
     }
+
+    return candidate;
   }
 
-  // Build clean ancestor candidate chain starting from bestTarget upward, skipping pure redundant wrappers
-  const chain: HTMLElement[] = [bestTarget];
-  let walker = bestTarget.parentElement;
-  while (walker) {
-    const tag = walker.tagName.toLowerCase();
-    if (tag === 'body' || tag === 'html') break;
-    if (
-      isEligibleElement(walker) &&
-      !isRedundantSingleChildWrapper(walker) &&
-      !isTransparentOverlay(walker, window.getComputedStyle(walker))
-    ) {
-      chain.push(walker);
-    }
-    walker = walker.parentElement;
-  }
-
-  return { target: bestTarget, candidates: chain };
+  return fallbackOverlay;
 }
 
-export function getNextMeaningfulParent(el: HTMLElement): HTMLElement | null {
-  let parent = el.parentElement;
-  let fallback: HTMLElement | null = null;
+/**
+ * Walks up the DOM while transparently skipping Web Lego / Swapy internal slot
+ * wrappers so hierarchy navigation operates purely on the webpage's real nodes.
+ */
+function getRealParentElement(node: HTMLElement): HTMLElement | null {
+  let curr = node.parentElement;
+  while (curr) {
+    if (isSwapyInfrastructure(curr)) {
+      curr = curr.parentElement;
+      continue;
+    }
+    if (
+      curr.id === 'web-lego-portal-layer' ||
+      curr.hasAttribute('data-web-lego-portal') ||
+      isExtensionUI(curr)
+    ) {
+      return null;
+    }
+    return curr;
+  }
+  return null;
+}
+
+function unwrapSwapySlots(container: HTMLElement): HTMLElement[] {
+  const result: HTMLElement[] = [];
+  for (const child of Array.from(container.children)) {
+    if (!(child instanceof HTMLElement)) continue;
+    if (isExtensionUI(child) || child.hasAttribute('data-web-lego-placeholder')) continue;
+    if (isSwapyInfrastructure(child)) {
+      const nested = Array.from(child.children).filter(
+        (c): c is HTMLElement => c instanceof HTMLElement
+      );
+      for (const inner of nested) {
+        if (isEligibleElement(inner)) {
+          result.push(inner);
+        }
+      }
+      continue;
+    }
+    if (isEligibleElement(child)) {
+      result.push(child);
+    }
+  }
+  return result;
+}
+
+export function getEligibleChildren(el: HTMLElement): HTMLElement[] {
+  if (!el.isConnected || isExtensionUI(el)) return [];
+  return unwrapSwapySlots(el);
+}
+
+/**
+ * UP: Selects the nearest eligible parent element (excluding body/html, scripts,
+ * Web Lego UI, portal layer, and temporary Swapy slot wrappers).
+ */
+export function getNavigatorParent(
+  el: HTMLElement,
+  flowAnchor?: HTMLElement
+): HTMLElement | null {
+  const start = flowAnchor && flowAnchor.isConnected ? flowAnchor : el;
+  let parent = getRealParentElement(start);
   while (parent) {
     const tag = parent.tagName.toLowerCase();
-    if (tag === 'body' || tag === 'html') return fallback;
-    if (isEligibleElement(parent)) {
-      if (!fallback) fallback = parent;
-      if (
-        !isRedundantSingleChildWrapper(parent) &&
-        !isTransparentOverlay(parent, window.getComputedStyle(parent))
-      ) {
-        return parent;
-      }
+    if (tag === 'body' || tag === 'html') return null;
+    if (!isSwapyInfrastructure(parent) && isEligibleElement(parent)) {
+      return parent;
     }
-    parent = parent.parentElement;
+    parent = getRealParentElement(parent);
   }
-  return fallback;
+  return null;
+}
+
+/**
+ * DOWN: Selects an eligible child of the element. If a specific child was
+ * previously navigated UP from (`preferredChild`), returns to it; otherwise picks
+ * the first eligible child.
+ */
+export function getNavigatorChild(
+  el: HTMLElement,
+  preferredChild?: HTMLElement | null
+): HTMLElement | null {
+  const children = getEligibleChildren(el);
+  if (children.length === 0) return null;
+  if (preferredChild && preferredChild.isConnected && children.includes(preferredChild)) {
+    return preferredChild;
+  }
+  return children[0];
+}
+
+/**
+ * LEFT / RIGHT: Navigates to the previous or next eligible sibling sharing the
+ * same real parent container (wrapping around at both ends).
+ */
+export function getNavigatorSibling(
+  el: HTMLElement,
+  direction: 'prev' | 'next',
+  flowAnchor?: HTMLElement
+): HTMLElement | null {
+  const anchor = flowAnchor && flowAnchor.isConnected ? flowAnchor : el;
+  const parent = getRealParentElement(anchor);
+  if (!parent || parent.tagName.toLowerCase() === 'html') return null;
+
+  const siblings = getEligibleChildren(parent);
+  if (siblings.length <= 1) return null;
+
+  const idx = siblings.indexOf(el);
+  if (idx === -1) return null;
+
+  const delta = direction === 'next' ? 1 : -1;
+  const nextIdx = (idx + delta + siblings.length) % siblings.length;
+  return siblings[nextIdx];
+}
+
+export function getNavigatorCapabilities(
+  el: HTMLElement | null,
+  flowAnchor?: HTMLElement
+): NavigatorCapabilities {
+  if (!el || !el.isConnected) {
+    return {
+      canGoUp: false,
+      canGoDown: false,
+      canGoLeft: false,
+      canGoRight: false,
+      siblingIndex: -1,
+      siblingCount: 0,
+      childCount: 0,
+    };
+  }
+
+  const anchor = flowAnchor && flowAnchor.isConnected ? flowAnchor : el;
+  const parent = getNavigatorParent(el, anchor);
+  const children = getEligibleChildren(el);
+
+  const siblingContainer = getRealParentElement(anchor);
+  const siblings =
+    siblingContainer && siblingContainer.tagName.toLowerCase() !== 'html'
+      ? getEligibleChildren(siblingContainer)
+      : [];
+  const siblingIndex = siblings.indexOf(el);
+  const hasMultipleSiblings = siblings.length > 1 && siblingIndex !== -1;
+
+  return {
+    canGoUp: Boolean(parent),
+    canGoDown: children.length > 0,
+    canGoLeft: hasMultipleSiblings,
+    canGoRight: hasMultipleSiblings,
+    siblingIndex,
+    siblingCount: siblings.length,
+    childCount: children.length,
+  };
 }

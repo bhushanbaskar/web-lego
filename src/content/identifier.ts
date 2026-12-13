@@ -85,7 +85,12 @@ export function normalizeTargetElement(raw: EventTarget | null): HTMLElement | n
 export function isEligibleElement(el: HTMLElement): boolean {
   if (!el.isConnected) return false;
   if (isExtensionUI(el)) return false;
-  if (el.id === 'web-lego-portal-layer' || el.hasAttribute('data-web-lego-portal')) {
+  if (
+    el.id === 'web-lego-portal-layer' ||
+    el.hasAttribute('data-web-lego-portal') ||
+    el.hasAttribute('data-web-lego-swap-slot') ||
+    (el.hasAttribute('data-swapy-slot') && !el.hasAttribute('data-web-lego-swap-item'))
+  ) {
     return false;
   }
 

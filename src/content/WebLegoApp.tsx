@@ -22,13 +22,13 @@ import {
   PageEditorEngine,
 } from './editor';
 import { EditSnapshot, HistoryManager, cloneSnapshot } from './history';
+import { isExtensionUI } from './identifier';
 import {
-  isEligibleElement,
-  isExtensionUI,
-} from './identifier';
-import {
-  getNextMeaningfulParent,
-  resolveSmartTarget,
+  getNavigatorCapabilities,
+  getNavigatorChild,
+  getNavigatorParent,
+  getNavigatorSibling,
+  resolveElementAtPoint,
 } from './targeting';
 import {
   clearPageCustomization,
@@ -103,11 +103,11 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   const [hoveredRect, setHoveredRect] = useState<RectBox | null>(null);
   const [selectedEl, setSelectedEl] = useState<HTMLElement | null>(null);
   const [selectedRect, setSelectedRect] = useState<RectBox | null>(null);
-  const [childStack, setChildStack] = useState<HTMLElement[]>([]);
-  const [nestedCandidates, setNestedCandidates] = useState<HTMLElement[]>([]);
-  const [altPreviewActive, setAltPreviewActive] = useState(false);
+  const [swapConfirmed, setSwapConfirmed] = useState(false);
+  const [swapRevision, setSwapRevision] = useState(0);
   const [swapContainerRect, setSwapContainerRect] = useState<RectBox | null>(null);
   const [isSwapping, setIsSwapping] = useState(false);
+  const preferredChildRef = useRef<WeakMap<HTMLElement, HTMLElement>>(new WeakMap());
   const [liveBadge, setLiveBadge] = useState<{
     text: string;
     x: number;
@@ -120,6 +120,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
   const toastTimerRef = useRef<number | null>(null);
   const isInteractingRef = useRef(false);
+  const isSyntheticSwapyStartRef = useRef(false);
   const suppressNextClickRef = useRef(false);
   const pendingHideTargetRef = useRef<{
     el: HTMLElement;
@@ -139,6 +140,8 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     active,
     activeTool,
     selectedEl,
+    hoveredEl,
+    swapConfirmed,
     elements,
     swaps,
     themePreset,
@@ -148,6 +151,8 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     active,
     activeTool,
     selectedEl,
+    hoveredEl,
+    swapConfirmed,
     elements,
     swaps,
     themePreset,
@@ -170,10 +175,30 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     setCanRedo(historyRef.current.canRedo());
   }, []);
 
+  const swapGroup = useMemo(() => {
+    if (!active || activeTool !== 'swap' || !swapConfirmed || !selectedEl || !selectedEl.isConnected) {
+      return null;
+    }
+    return swapManager.findSwapGroupForElement(selectedEl, editor.getFlowNode(selectedEl));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, activeTool, swapConfirmed, editor, selectedEl, swaps, elements, swapRevision, swapManager]);
+
+  const swapCandidateBoxes = useMemo(() => {
+    if (!swapGroup || isSwapping) return [];
+    return swapGroup.candidates
+      .filter((c) => c.isConnected)
+      .map((el) => ({
+        el,
+        rect: getBox(el),
+      }))
+      .filter((item): item is { el: HTMLElement; rect: RectBox } => Boolean(item.rect));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [swapGroup, isSwapping, selectedRect, swapRevision]);
+
   const refreshRects = useCallback(() => {
     editor.syncPromotedPositions();
     const sel = stateRef.current.selectedEl;
-    const hov = hoveredEl;
+    const hov = stateRef.current.hoveredEl;
     const swapContainer = swapManager.getActiveContainer();
     setSelectedRect(sel && sel.isConnected ? getBox(sel) : null);
     setHoveredRect(hov && hov.isConnected ? getBox(hov) : null);
@@ -182,7 +207,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
         ? getBox(swapContainer)
         : null
     );
-  }, [editor, hoveredEl, swapManager]);
+  }, [editor, swapManager]);
 
   // Reset tool state, default toolbar position, and transient overlays when closed
   useEffect(() => {
@@ -193,9 +218,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       setHoveredRect(null);
       setSelectedEl(null);
       setSelectedRect(null);
-      setChildStack([]);
-      setNestedCandidates([]);
-      setAltPreviewActive(false);
+      setSwapConfirmed(false);
       setSwapContainerRect(null);
       setIsSwapping(false);
       setSettingsOpen(false);
@@ -209,6 +232,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   useEffect(() => {
     if (!active || activeTool !== 'swap') {
       swapManager.deactivate();
+      setSwapConfirmed(false);
       setSwapContainerRect(null);
       setIsSwapping(false);
     } else {
@@ -591,6 +615,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       }
       next.swaps = nextSwaps;
       applySnapshot(next, true, undefined, true);
+      setSwapRevision((r) => r + 1);
       showToast('Swapped elements');
     },
     [applySnapshot, showToast]
@@ -598,8 +623,35 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
   const handleSwapAnimationSettled = useCallback(() => {
     editor.reconcileAll(stateRef.current.elements);
+    setSwapRevision((r) => r + 1);
     refreshRects();
   }, [editor, refreshRects]);
+
+  const handleConfirmSwapSource = useCallback(() => {
+    const sel = stateRef.current.selectedEl;
+    if (!sel || !sel.isConnected) return;
+    const group = swapManager.findSwapGroupForElement(sel, editor.getFlowNode(sel));
+    setHoveredEl(null);
+    setHoveredRect(null);
+    setSwapConfirmed(true);
+    setSwapRevision((r) => r + 1);
+    if (group && group.candidates.length > 0) {
+      showToast(`${group.candidates.length} swap target${group.candidates.length > 1 ? 's' : ''} ready`);
+    } else {
+      showToast('Source locked (no eligible siblings under parent)');
+    }
+  }, [editor, showToast, swapManager]);
+
+  const handleCancelSwapSource = useCallback(() => {
+    swapManager.teardownActiveContainer();
+    setSwapConfirmed(false);
+    setIsSwapping(false);
+    setSwapContainerRect(null);
+    setSelectedEl(null);
+    setSelectedRect(null);
+    setHoveredEl(null);
+    setHoveredRect(null);
+  }, [swapManager]);
 
   // Capture-phase host interaction guard & tool event listeners
   // Only active when Web Lego is open AND an editing tool is active (activeTool !== null)
@@ -607,7 +659,6 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     if (!active || activeTool === null) return;
 
     const swapCallbacks = {
-      onSwapStart: () => setIsSwapping(true),
       onSwapCommitted: handleSwapCommitted,
       onSwapEnd: () => setIsSwapping(false),
       onAnimationSettled: handleSwapAnimationSettled,
@@ -615,44 +666,44 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
     const handlePointerMove = (e: PointerEvent) => {
       if (isInteractingRef.current) return;
-      if (stateRef.current.activeTool === 'swap') {
-        if (swapManager.isActiveDragging()) return;
-        if (isExtensionUI(e.target)) {
-          setHoveredEl(null);
-          setHoveredRect(null);
-          return;
-        }
-        const target = swapManager.findSwappableTarget(e.target);
-        if (target) {
-          swapManager.activateContainer(target.container, swapCallbacks);
-          setHoveredEl(target.item);
-          setHoveredRect(getBox(target.item));
-          setSwapContainerRect(getBox(target.container));
-        } else {
-          setHoveredEl(null);
-          setHoveredRect(null);
-          setSwapContainerRect(null);
-        }
+      if (stateRef.current.activeTool === 'swap' && swapManager.isActiveDragging()) {
         return;
       }
 
       if (isExtensionUI(e.target)) {
         setHoveredEl(null);
         setHoveredRect(null);
-        setAltPreviewActive(false);
         return;
       }
-      const smart = resolveSmartTarget(e.target, e.clientX, e.clientY);
-      const previewEl =
-        e.altKey && smart.target
-          ? (getNextMeaningfulParent(smart.target) ?? smart.target)
-          : smart.target;
-      setAltPreviewActive(Boolean(e.altKey && smart.target && previewEl !== smart.target));
-      setHoveredEl(previewEl);
-      setHoveredRect(previewEl ? getBox(previewEl) : null);
+      const target = resolveElementAtPoint(e.target, e.clientX, e.clientY);
+
+      if (stateRef.current.activeTool === 'swap' && stateRef.current.swapConfirmed) {
+        const currentSel = stateRef.current.selectedEl;
+        const currentGroup =
+          currentSel && currentSel.isConnected
+            ? swapManager.findSwapGroupForElement(currentSel, editor.getFlowNode(currentSel))
+            : null;
+        if (target && currentGroup) {
+          const hoveredCandidate = currentGroup.candidates.find(
+            (cand) => cand === target || cand.contains(target)
+          );
+          if (hoveredCandidate) {
+            setHoveredEl(hoveredCandidate);
+            setHoveredRect(getBox(hoveredCandidate));
+            return;
+          }
+        }
+        setHoveredEl(null);
+        setHoveredRect(null);
+        return;
+      }
+
+      setHoveredEl(target);
+      setHoveredRect(target ? getBox(target) : null);
     };
 
     const handlePointerDown = (e: PointerEvent) => {
+      if (isSyntheticSwapyStartRef.current) return;
       if (e.button !== 0) return;
       if (isExtensionUI(e.target)) return;
 
@@ -667,10 +718,89 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
       if (stateRef.current.activeTool === 'swap') {
         e.preventDefault();
-        const target = swapManager.findSwappableTarget(e.target);
-        if (target) {
-          swapManager.activateContainer(target.container, swapCallbacks);
-          setSwapContainerRect(getBox(target.container));
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+
+        // Phase 1: Pure Selection Tool behavior — never enable Swapy before Done is clicked
+        if (!stateRef.current.swapConfirmed) {
+          return;
+        }
+
+        const currentSel = stateRef.current.selectedEl;
+        if (!currentSel || !currentSel.isConnected) return;
+        const currentGroup = swapManager.findSwapGroupForElement(
+          currentSel,
+          editor.getFlowNode(currentSel)
+        );
+        if (!currentGroup || currentGroup.candidates.length === 0) return;
+
+        let dragItem: HTMLElement | null = null;
+        if (e.target instanceof Node && (e.target === currentSel || currentSel.contains(e.target))) {
+          dragItem = currentSel;
+        } else {
+          const hitCand = resolveElementAtPoint(e.target, e.clientX, e.clientY);
+          if (hitCand) {
+            dragItem =
+              currentGroup.candidates.find((c) => c === hitCand || c.contains(hitCand)) ?? null;
+          }
+        }
+
+        // Phase 2: Allow dragging locked source OR an eligible sibling (>= 5px); clicks handled by handleClick
+        if (dragItem && !e.altKey) {
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const pointerId = e.pointerId;
+          const itemToDrag = dragItem;
+          let dragged = false;
+
+          const onDragMove = (me: PointerEvent) => {
+            if (!dragged && Math.hypot(me.clientX - startX, me.clientY - startY) >= 5) {
+              dragged = true;
+              isInteractingRef.current = true;
+              const activated = swapManager.activateContainer(currentGroup.container, swapCallbacks);
+              if (activated) {
+                setIsSwapping(true);
+                setSwapContainerRect(getBox(currentGroup.container));
+                isSyntheticSwapyStartRef.current = true;
+                try {
+                  itemToDrag.dispatchEvent(
+                    new PointerEvent('pointerdown', {
+                      bubbles: true,
+                      cancelable: true,
+                      isPrimary: true,
+                      pointerId,
+                      button: 0,
+                      clientX: startX,
+                      clientY: startY,
+                    })
+                  );
+                } finally {
+                  isSyntheticSwapyStartRef.current = false;
+                }
+              } else {
+                dragged = false;
+                isInteractingRef.current = false;
+              }
+            }
+          };
+
+          const onDragEnd = () => {
+            window.removeEventListener('pointermove', onDragMove, true);
+            window.removeEventListener('pointerup', onDragEnd, true);
+            window.removeEventListener('pointercancel', onDragEnd, true);
+            isInteractingRef.current = false;
+            setSwapContainerRect(null);
+            if (dragged) {
+              suppressNextClickRef.current = true;
+              window.setTimeout(() => {
+                suppressNextClickRef.current = false;
+              }, 80);
+            }
+          };
+
+          window.addEventListener('pointermove', onDragMove, true);
+          window.addEventListener('pointerup', onDragEnd, true);
+          window.addEventListener('pointercancel', onDragEnd, true);
         }
         return;
       }
@@ -679,18 +809,16 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       e.stopPropagation();
       e.stopImmediatePropagation();
 
-      const smart = resolveSmartTarget(e.target, e.clientX, e.clientY);
+      const hit = resolveElementAtPoint(e.target, e.clientX, e.clientY);
       const el =
-        e.altKey && smart.target
-          ? (getNextMeaningfulParent(smart.target) ?? smart.target)
-          : smart.target;
+        e.altKey && hit
+          ? (getNavigatorParent(hit, editor.getFlowNode(hit)) ?? hit)
+          : hit;
 
       if (!el) {
         pendingHideTargetRef.current = null;
         setSelectedEl(null);
         setSelectedRect(null);
-        setChildStack([]);
-        setNestedCandidates([]);
         return;
       }
 
@@ -703,10 +831,6 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       if (stateRef.current.activeTool === 'move') {
         setSelectedEl(el);
         setSelectedRect(getBox(el));
-        setNestedCandidates(smart.candidates);
-        setChildStack(
-          e.altKey && smart.target && el !== smart.target ? [smart.target] : []
-        );
         startMoveDrag(el, e);
       }
     };
@@ -767,23 +891,72 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
         return;
       }
 
+      const hit = resolveElementAtPoint(e.target, e.clientX, e.clientY);
+
       if (stateRef.current.activeTool === 'swap') {
+        // Phase 2: locked source — clicking any eligible sibling swaps immediately while keeping source locked!
+        if (stateRef.current.swapConfirmed) {
+          const currentSel = stateRef.current.selectedEl;
+          if (!currentSel || !currentSel.isConnected || !hit) return;
+          const currentGroup = swapManager.findSwapGroupForElement(
+            currentSel,
+            editor.getFlowNode(currentSel)
+          );
+          if (!currentGroup) return;
+          const candidateHit = currentGroup.candidates.find(
+            (cand) => cand === hit || cand.contains(hit)
+          );
+          if (candidateHit) {
+            swapManager.swapPair(
+              currentGroup.container,
+              currentSel,
+              candidateHit,
+              {
+                onSwapStart: () => setIsSwapping(true),
+                onSwapCommitted: handleSwapCommitted,
+                onSwapEnd: () => setIsSwapping(false),
+                onAnimationSettled: handleSwapAnimationSettled,
+              }
+            );
+          }
+          return;
+        }
+
+        // Phase 1: pure Selection Tool click behavior
+        if (!hit) {
+          setSelectedEl(null);
+          setSelectedRect(null);
+          return;
+        }
+        if (e.altKey) {
+          const currentSel = stateRef.current.selectedEl;
+          const base =
+            currentSel && currentSel.isConnected && e.target instanceof Node && currentSel.contains(e.target)
+              ? currentSel
+              : hit;
+          const parentTarget = getNavigatorParent(base, editor.getFlowNode(base));
+          if (parentTarget) {
+            preferredChildRef.current.set(parentTarget, base);
+            setSelectedEl(parentTarget);
+            setSelectedRect(getBox(parentTarget));
+            return;
+          }
+        }
+        setSelectedEl(hit);
+        setSelectedRect(getBox(hit));
         return;
       }
 
-      const smart = resolveSmartTarget(e.target, e.clientX, e.clientY);
-      if (!smart.target) {
+      if (!hit) {
         setSelectedEl(null);
         setSelectedRect(null);
-        setChildStack([]);
-        setNestedCandidates([]);
         return;
       }
 
       if (stateRef.current.activeTool === 'hide') {
         const hideTarget = e.altKey
-          ? (getNextMeaningfulParent(smart.target) ?? smart.target)
-          : smart.target;
+          ? (getNavigatorParent(hit, editor.getFlowNode(hit)) ?? hit)
+          : hit;
         pendingHideTargetRef.current = null;
         hideElement(hideTarget);
         return;
@@ -791,37 +964,21 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
       if (e.altKey) {
         const currentSel = stateRef.current.selectedEl;
-        if (
-          currentSel &&
-          currentSel.isConnected &&
-          e.target instanceof Node &&
-          currentSel.contains(e.target)
-        ) {
-          const nextParent = getNextMeaningfulParent(currentSel);
-          if (nextParent) {
-            setChildStack((prev) => [...prev, currentSel]);
-            setNestedCandidates((prev) =>
-              prev.includes(nextParent) ? prev : [...prev, nextParent]
-            );
-            setSelectedEl(nextParent);
-            setSelectedRect(getBox(nextParent));
-            return;
-          }
-        }
-        const parentTarget = getNextMeaningfulParent(smart.target);
+        const base =
+          currentSel && currentSel.isConnected && e.target instanceof Node && currentSel.contains(e.target)
+            ? currentSel
+            : hit;
+        const parentTarget = getNavigatorParent(base, editor.getFlowNode(base));
         if (parentTarget) {
-          setChildStack([smart.target]);
-          setNestedCandidates(smart.candidates);
+          preferredChildRef.current.set(parentTarget, base);
           setSelectedEl(parentTarget);
           setSelectedRect(getBox(parentTarget));
           return;
         }
       }
 
-      setChildStack([]);
-      setNestedCandidates(smart.candidates);
-      setSelectedEl(smart.target);
-      setSelectedRect(getBox(smart.target));
+      setSelectedEl(hit);
+      setSelectedRect(getBox(hit));
     };
 
     document.addEventListener('pointermove', handlePointerMove, true);
@@ -861,12 +1018,10 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   const handleSelectTool = useCallback((tool: EditingTool) => {
     setActiveTool((prev) => {
       const next = prev === tool ? null : tool;
-      if (next === null) {
-        setHoveredEl(null);
-        setHoveredRect(null);
-        setSelectedEl(null);
-        setSelectedRect(null);
-      } else if (next === 'hide') {
+      setHoveredEl(null);
+      setHoveredRect(null);
+      setSwapConfirmed(false);
+      if (next === null || next === 'hide' || next === 'swap') {
         setSelectedEl(null);
         setSelectedRect(null);
       }
@@ -1073,9 +1228,13 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       themePreset: stateRef.current.themePreset,
     });
     if (!prev) return;
+    if (swapManager.getActiveContainer()) {
+      swapManager.teardownActiveContainer();
+    }
     applySnapshot(prev, false);
+    setSwapRevision((r) => r + 1);
     showToast('Undone');
-  }, [applySnapshot, showToast]);
+  }, [applySnapshot, showToast, swapManager]);
 
   const handleRedo = useCallback(() => {
     const next = historyRef.current.redo({
@@ -1084,9 +1243,13 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       themePreset: stateRef.current.themePreset,
     });
     if (!next) return;
+    if (swapManager.getActiveContainer()) {
+      swapManager.teardownActiveContainer();
+    }
     applySnapshot(next, false);
+    setSwapRevision((r) => r + 1);
     showToast('Redone');
-  }, [applySnapshot, showToast]);
+  }, [applySnapshot, showToast, swapManager]);
 
   const handleSave = useCallback(async () => {
     const customization: PageCustomization = {
@@ -1131,56 +1294,57 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     setUnresolvedCount(0);
     setSelectedEl(null);
     setSelectedRect(null);
+    setSwapConfirmed(false);
     setSwapContainerRect(null);
+    setSwapRevision((r) => r + 1);
     syncHistoryFlags();
     showToast('Page restored to original');
   }, [editor, pageKey, showToast, swapManager, syncHistoryFlags]);
 
-  const handleSelectParent = useCallback(() => {
+  const handleNavigateUp = useCallback(() => {
+    if (stateRef.current.activeTool === 'swap' && stateRef.current.swapConfirmed) return;
     const el = stateRef.current.selectedEl;
-    if (!el) return;
-    const parent = getNextMeaningfulParent(el);
-    if (parent && isEligibleElement(parent)) {
-      setChildStack((prev) => [...prev, el]);
-      setNestedCandidates((prev) =>
-        prev.length === 0 ? [el, parent] : prev.includes(parent) ? prev : [...prev, parent]
-      );
+    if (!el || !el.isConnected) return;
+    const parent = getNavigatorParent(el, editor.getFlowNode(el));
+    if (parent) {
+      preferredChildRef.current.set(parent, el);
       setSelectedEl(parent);
       setSelectedRect(getBox(parent));
     }
-  }, []);
+  }, [editor]);
 
-  const handleSelectChild = useCallback(() => {
-    setChildStack((prev) => {
-      const next = [...prev];
-      while (next.length > 0) {
-        const candidate = next.pop()!;
-        if (candidate.isConnected && isEligibleElement(candidate)) {
-          setSelectedEl(candidate);
-          setSelectedRect(getBox(candidate));
-          return next;
-        }
-      }
-      return [];
-    });
-  }, []);
-
-  const handleCycleCandidate = useCallback(() => {
+  const handleNavigateDown = useCallback(() => {
+    if (stateRef.current.activeTool === 'swap' && stateRef.current.swapConfirmed) return;
     const el = stateRef.current.selectedEl;
-    if (!el || nestedCandidates.length < 2) return;
-    const validChain = nestedCandidates.filter((c) => c.isConnected && isEligibleElement(c));
-    if (validChain.length < 2) return;
-    const idx = validChain.indexOf(el);
-    const nextIdx = idx === -1 ? 0 : (idx + 1) % validChain.length;
-    const nextEl = validChain[nextIdx];
-    if (nextIdx === 0) {
-      setChildStack([]);
-    } else if (nextEl.contains(el)) {
-      setChildStack((prev) => [...prev, el]);
+    if (!el || !el.isConnected) return;
+    const child = getNavigatorChild(el, preferredChildRef.current.get(el) ?? null);
+    if (child) {
+      setSelectedEl(child);
+      setSelectedRect(getBox(child));
     }
-    setSelectedEl(nextEl);
-    setSelectedRect(getBox(nextEl));
-  }, [nestedCandidates]);
+  }, []);
+
+  const handleNavigateLeft = useCallback(() => {
+    if (stateRef.current.activeTool === 'swap' && stateRef.current.swapConfirmed) return;
+    const el = stateRef.current.selectedEl;
+    if (!el || !el.isConnected) return;
+    const prevSibling = getNavigatorSibling(el, 'prev', editor.getFlowNode(el));
+    if (prevSibling) {
+      setSelectedEl(prevSibling);
+      setSelectedRect(getBox(prevSibling));
+    }
+  }, [editor]);
+
+  const handleNavigateRight = useCallback(() => {
+    if (stateRef.current.activeTool === 'swap' && stateRef.current.swapConfirmed) return;
+    const el = stateRef.current.selectedEl;
+    if (!el || !el.isConnected) return;
+    const nextSibling = getNavigatorSibling(el, 'next', editor.getFlowNode(el));
+    if (nextSibling) {
+      setSelectedEl(nextSibling);
+      setSelectedRect(getBox(nextSibling));
+    }
+  }, [editor]);
 
   // Keyboard shortcuts & keyboard activation guard while editing
   useEffect(() => {
@@ -1262,7 +1426,9 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (stateRef.current.activeTool === 'style' || stateRef.current.activeTool === 'inspector') {
+        if (stateRef.current.activeTool === 'swap' && stateRef.current.swapConfirmed) {
+          handleCancelSwapSource();
+        } else if (stateRef.current.activeTool === 'style' || stateRef.current.activeTool === 'inspector') {
           setActiveTool(null);
         } else if (stateRef.current.settingsOpen) {
           setSettingsOpen(false);
@@ -1275,6 +1441,34 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           onClose();
         }
         return;
+      }
+
+      if (
+        e.altKey &&
+        !mod &&
+        stateRef.current.selectedEl &&
+        !(stateRef.current.activeTool === 'swap' && stateRef.current.swapConfirmed)
+      ) {
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          handleNavigateUp();
+          return;
+        }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          handleNavigateDown();
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleNavigateLeft();
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleNavigateRight();
+          return;
+        }
       }
 
       if (mod) return;
@@ -1322,19 +1516,32 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [active, handleRedo, handleSelectTool, handleUndo, hideElement, onClose]);
+  }, [
+    active,
+    handleCancelSwapSource,
+    handleNavigateDown,
+    handleNavigateLeft,
+    handleNavigateRight,
+    handleNavigateUp,
+    handleRedo,
+    handleSelectTool,
+    handleUndo,
+    hideElement,
+    onClose,
+  ]);
 
   const selectedKey = selectedEl ? editor.getKeyForElement(selectedEl) : undefined;
   const selectedEdit = selectedKey ? elements[selectedKey] : undefined;
   const hiddenElements = Object.values(elements).filter((item) => item.hidden);
-  const canSelectParent = Boolean(selectedEl && getNextMeaningfulParent(selectedEl));
-  const canSelectChild = childStack.some((c) => c.isConnected && isEligibleElement(c));
-  const cycleInfo = useMemo(() => {
-    if (!selectedEl || nestedCandidates.length < 2) return null;
-    const idx = nestedCandidates.indexOf(selectedEl);
-    if (idx === -1) return null;
-    return { index: idx, total: nestedCandidates.length };
-  }, [nestedCandidates, selectedEl]);
+  const navigatorCapabilities = useMemo(
+    () =>
+      getNavigatorCapabilities(
+        selectedEl,
+        selectedEl ? editor.getFlowNode(selectedEl) : undefined
+      ),
+    // Re-evaluate capabilities whenever selected element, edits, or DOM swap order change
+    [editor, selectedEl, elements, swaps]
+  );
 
   const hasSessionExperiments = useMemo(() => {
     if (!selectedKey) return false;
@@ -1362,15 +1569,17 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           hoveredRect={hoveredRect}
           selectedEl={selectedEl}
           selectedRect={selectedRect}
+          swapConfirmed={swapConfirmed}
           swapContainerRect={swapContainerRect}
+          swapCandidateBoxes={swapCandidateBoxes}
           isSwapping={isSwapping}
-          altPreviewActive={altPreviewActive}
-          canSelectParent={canSelectParent}
-          onSelectParent={handleSelectParent}
-          canSelectChild={canSelectChild}
-          onSelectChild={handleSelectChild}
-          cycleInfo={cycleInfo}
-          onCycleCandidate={handleCycleCandidate}
+          navigator={navigatorCapabilities}
+          onNavigateUp={handleNavigateUp}
+          onNavigateDown={handleNavigateDown}
+          onNavigateLeft={handleNavigateLeft}
+          onNavigateRight={handleNavigateRight}
+          onConfirmSwapSource={handleConfirmSwapSource}
+          onCancelSwapSource={handleCancelSwapSource}
           activeTool={activeTool}
           onStartResize={handleStartResize}
           liveBadge={liveBadge}
@@ -1400,8 +1609,8 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
             edit={selectedEdit}
             editor={editor}
             toolbarPos={toolbarPos}
-            canSelectParent={canSelectParent}
-            onSelectParent={handleSelectParent}
+            canSelectParent={navigatorCapabilities.canGoUp}
+            onSelectParent={handleNavigateUp}
             hasSessionExperiments={hasSessionExperiments}
             isDirty={isDirty}
             hasSavedData={savedAt > 0}

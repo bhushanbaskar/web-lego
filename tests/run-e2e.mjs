@@ -277,10 +277,10 @@ async function main() {
     assert.equal(checkedInEdit, false, 'Checkbox must not toggle in selection mode');
     record('Buttons and checkboxes do not trigger host handlers during selection', true);
 
-    // Nested parent step-up selection
+    // Nested parent step-up selection via Element Navigator UP
     await page.locator('#nested-child').click();
     await page.locator('[data-testid="wl-select-box"]').waitFor({ state: 'visible' });
-    await page.locator('[data-testid="wl-parent-btn"]').click();
+    await page.locator('[data-testid="wl-nav-up"]').click();
     const selectBarText = await page.locator('.wl-select-bar').innerText();
     assert(selectBarText.includes('nested-parent'));
     record('Nested element & Parent step-up selection works', true);
@@ -1095,19 +1095,25 @@ async function main() {
     await page.waitForTimeout(80);
     assert.equal(await page.locator('[data-testid="wl-swap-container-box"]').count(), 0);
 
-    // Hover #product-1 -> hover & container overlays appear
+    // Hover #product-1 -> behaves like Selection Tool initially (no premature container/slots on hover)
     const p1Before = await page.locator('#product-1').boundingBox();
     const p3Before = await page.locator('#product-3').boundingBox();
     assert(p1Before && p3Before);
-    await page.mouse.move(p1Before.x + p1Before.width / 2, p1Before.y + 40);
-    await page.locator('[data-testid="wl-hover-box"].swap').waitFor({ state: 'visible' });
-    await page.locator('[data-testid="wl-swap-container-box"]').waitFor({ state: 'visible' });
+    await page.mouse.move(p1Before.x + p1Before.width - 8, p1Before.y + 8);
+    await page.locator('[data-testid="wl-hover-box"]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('[data-testid="wl-swap-container-box"]').count(), 0);
 
-    // Clicking button inside swappable card while Swap active must NOT fire host onclick
+    // Click button inside swappable card while Swap active must NOT fire host onclick
     await page.locator('#buy-1').click();
     assert.equal(await page.locator('#cart-count').innerText(), 'Cart: 0');
 
-    // Drag #product-1 toward #product-3 -> check drag state & drop-target indicator mid-drag
+    // Click #product-1 to select it -> normal selection outline + 2 sibling candidates identified
+    await page.mouse.click(p1Before.x + p1Before.width - 8, p1Before.y + 8);
+    await page.locator('[data-testid="wl-select-box"]').waitFor({ state: 'visible' });
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#product-1'));
+    assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 2);
+
+    // Drag selected #product-1 toward #product-3 -> check drag state & drop-target indicator mid-drag
     await page.mouse.move(p1Before.x + p1Before.width / 2, p1Before.y + 40);
     await page.mouse.down();
     await page.mouse.move(p3Before.x + p3Before.width / 2, p3Before.y + 40, { steps: 10 });
@@ -1124,7 +1130,7 @@ async function main() {
     assert.equal(midDragState.highlightedCount, 1, 'Drop target slot must be highlighted');
     assert.equal(midDragState.highlightedContainsP3, true, 'Target slot for #product-3 must be highlighted');
 
-    // Drop -> Swapy animates exchange and clears transform on completion
+    // Drop -> Swapy animates exchange and cleans temporary slot wrappers on completion
     await page.mouse.up();
     await page.waitForTimeout(450);
 
@@ -1220,13 +1226,16 @@ async function main() {
     const videoBox = await page.locator('#sample-video').boundingBox();
     const labelBox = await page.locator('#checkbox-label').boundingBox();
     assert(videoBox && labelBox);
+    // Click to select #sample-video first (selection-first Swap UX; video remains paused)
+    await page.mouse.click(videoBox.x + 40, videoBox.y + 40);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#sample-video'));
     await page.mouse.move(videoBox.x + 40, videoBox.y + 40);
     await page.mouse.down();
     await page.mouse.move(labelBox.x + labelBox.width / 2, labelBox.y + labelBox.height / 2, {
       steps: 8,
     });
     await page.mouse.up();
-    await page.waitForTimeout(420);
+    await page.waitForTimeout(450);
 
     const flexAfterSwap = await page.evaluate(() => {
       const row = document.querySelector('.media-row');
@@ -1256,11 +1265,13 @@ async function main() {
     const m1Box = await page.locator('#metric-users').boundingBox();
     const m3Box = await page.locator('#metric-uptime').boundingBox();
     assert(m1Box && m3Box);
+    await page.mouse.click(m1Box.x + m1Box.width - 6, m1Box.y + 6);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#metric-users'));
     await page.mouse.move(m1Box.x + m1Box.width / 2, m1Box.y + 30);
     await page.mouse.down();
     await page.mouse.move(m3Box.x + m3Box.width / 2, m3Box.y + 30, { steps: 10 });
     await page.mouse.up();
-    await page.waitForTimeout(420);
+    await page.waitForTimeout(450);
 
     const gridOrder = await page.evaluate(() =>
       Array.from(document.querySelectorAll('.metrics-row .metric-card')).map((el) => el.id)
@@ -1302,11 +1313,12 @@ async function main() {
     const yt1Box = await page.locator('#yt-sim-grid test-yt-card').nth(0).boundingBox();
     const yt2Box = await page.locator('#yt-sim-grid test-yt-card').nth(1).boundingBox();
     assert(yt1Box && yt2Box);
+    await page.mouse.click(yt1Box.x + yt1Box.width - 6, yt1Box.y + 6);
     await page.mouse.move(yt1Box.x + yt1Box.width / 2, yt1Box.y + 20);
     await page.mouse.down();
     await page.mouse.move(yt2Box.x + yt2Box.width / 2, yt2Box.y + 20, { steps: 10 });
     await page.mouse.up();
-    await page.waitForTimeout(420);
+    await page.waitForTimeout(450);
 
     const ytOrder = await page.evaluate(() =>
       Array.from(document.querySelectorAll('#yt-sim-grid test-yt-card')).map((el) =>
@@ -1317,134 +1329,276 @@ async function main() {
     record('Swap handles dynamic Custom Elements without offsetWidth errors', true);
 
     // =========================================================================
-    // TEST SUITE 6: Smart Element Targeting & Nested Selection
+    // TEST SUITE 6: Element Navigator & Swap Reselection Regression
     // =========================================================================
     await page.goto(ecomUrl, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(350);
     await activateWebLego(sw, ecomUrl);
     await toolbar.waitFor({ state: 'visible' });
 
-    // Inject realistic complex nested structures: overlay link card, button>span, decorative wrappers, tiny elements
+    // 1. Small card inside a large wrapper (plus overlay mask & non-selectable script/style/hidden siblings)
     await page.evaluate(() => {
-      const host = document.createElement('section');
-      host.id = 'smart-target-lab';
-      host.style.cssText = 'max-width: 1080px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;';
-      host.innerHTML = `
-        <div id="overlay-card" class="smart-card" style="position: relative; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px;">
-          <a id="invisible-overlay-link" href="#should-not-hit" style="position: absolute; inset: 0; background: transparent;"></a>
-          <div id="redundant-wrap-a"><div id="redundant-wrap-b"><h3 id="overlay-title" style="margin: 0; font-size: 18px; position: relative;">Smart Watch <span id="title-inline-span">Pro</span></h3></div></div>
-          <span id="overlay-price" style="font-weight: 700; font-size: 16px; align-self: flex-start;">$299</span>
-          <button id="overlay-buy-btn" type="button" style="position: relative; padding: 8px 14px; align-self: flex-start;"><span id="btn-inner-span">Add to Bag</span></button>
-        </div>
-        <div id="deep-card" class="smart-card" style="background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px;">
-          <div id="deco-outer"><div id="deco-inner"><p id="deep-paragraph" style="margin: 0 0 10px;">Deep text with <span id="inline-word">emphasized</span> word.</p></div></div>
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <button id="dot-btn" type="button" style="padding: 6px 10px; display: inline-flex; align-items: center; gap: 6px;">
-              <span id="tiny-deco-dot" style="width: 6px; height: 6px; border-radius: 99px; background: #22c55e; display: inline-block;"></span>
-              Status
-            </button>
-            <span id="small-badge" style="width: 18px; height: 18px; border-radius: 4px; background: #3b82f6; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 10px;">9</span>
+      const outer = document.createElement('section');
+      outer.id = 'nav-lab-wrapper';
+      outer.style.cssText = 'max-width: 1080px; margin: 20px auto; padding: 24px; background: #e2e8f0; border-radius: 14px;';
+      outer.innerHTML = `
+        <div id="nav-card-row" style="display: flex; gap: 16px; padding: 14px; background: #ffffff; border-radius: 12px;">
+          <script type="text/plain" id="nav-ignored-script">ignored</script>
+          <style id="nav-ignored-style">.noop{}</style>
+          <div id="nav-ignored-hidden" style="display: none;">Hidden Card</div>
+          <div id="small-card-1" class="nav-card" style="position: relative; width: 170px; padding: 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;">
+            <a id="invisible-card-overlay" href="#nope" style="position: absolute; inset: 0; background: transparent;"></a>
+            <img id="small-card-1-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' fill='%233b82f6'/%3E%3C/svg%3E" width="24" height="24" alt="icon" style="display: block; margin-bottom: 6px;" />
+            <h4 id="small-card-1-title" style="margin: 0;">Alpha Card</h4>
+          </div>
+          <div id="small-card-2" class="nav-card" style="width: 170px; padding: 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;">
+            <img id="small-card-2-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' fill='%2322c55e'/%3E%3C/svg%3E" width="24" height="24" alt="icon" style="display: block; margin-bottom: 6px;" />
+            <h4 id="small-card-2-title" style="margin: 0;">Beta Card</h4>
+          </div>
+          <div id="small-card-3" class="nav-card" style="width: 170px; padding: 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;">
+            <h4 id="small-card-3-title" style="margin: 0;">Gamma Card</h4>
           </div>
         </div>
       `;
-      document.body.appendChild(host);
+      document.body.appendChild(outer);
     });
 
     await page.locator('[data-testid="wl-btn-select"]').click();
 
-    // 1. Clicking text inside overlay-covered card selects #overlay-title, NOT #invisible-overlay-link or #overlay-card
-    const titleBox = await page.locator('#overlay-title').boundingBox();
-    assert(titleBox);
-    await page.mouse.move(titleBox.x + 20, titleBox.y + titleBox.height / 2);
+    // Select small card image directly (must NOT promote to wrapper or invisible overlay)
+    const c1TitleBox = await page.locator('#small-card-1-title').boundingBox();
+    assert(c1TitleBox);
+    await page.mouse.move(c1TitleBox.x + 12, c1TitleBox.y + 8);
     await page.locator('[data-testid="wl-hover-box"]').waitFor({ state: 'visible' });
     assert(
-      (await page.locator('[data-testid="wl-hover-box"] .wl-hover-tag').innerText()).includes('#overlay-title'),
-      'Hover should target #overlay-title beneath transparent overlay'
+      (await page.locator('[data-testid="wl-hover-box"] .wl-hover-tag').innerText()).includes('#small-card-1-title'),
+      'Hover should target actual title beneath invisible overlay'
     );
-    await page.mouse.click(titleBox.x + 20, titleBox.y + titleBox.height / 2);
+    await page.mouse.click(c1TitleBox.x + 12, c1TitleBox.y + 8);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1-title'));
+
+    // Also verify selecting small card padding directly hits #small-card-1 (not wrapper)
+    const c1Box = await page.locator('#small-card-1').boundingBox();
+    assert(c1Box);
+    await page.mouse.click(c1Box.x + c1Box.width - 5, c1Box.y + 5);
     assert(
-      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-title'),
-      'Click should select #overlay-title'
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'),
+      'Small card inside large wrapper must be directly selectable'
     );
 
-    // 2. Clicking price & button>span selects #overlay-price and #overlay-buy-btn (not inner span)
-    const priceBox = await page.locator('#overlay-price').boundingBox();
-    assert(priceBox);
-    await page.mouse.click(priceBox.x + 12, priceBox.y + 8);
-    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-price'));
-
-    const btnSpanBox = await page.locator('#btn-inner-span').boundingBox();
-    assert(btnSpanBox);
-    await page.mouse.click(btnSpanBox.x + 10, btnSpanBox.y + 6);
+    // Ensure Element Navigator bar does not cover selected element
+    const navEl = page.locator('[data-testid="wl-element-navigator"]');
+    await navEl.waitFor({ state: 'visible' });
+    const navBarBox = await page.locator('[data-testid="wl-select-bar"]').boundingBox();
+    const selBoxRect = await page.locator('[data-testid="wl-select-box"]').boundingBox();
+    assert(navBarBox && selBoxRect);
     assert(
-      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-buy-btn'),
-      'Button label span should resolve to #overlay-buy-btn'
+      navBarBox.y + navBarBox.height <= selBoxRect.y + 2 || navBarBox.y >= selBoxRect.y + selBoxRect.height - 2,
+      'Navigator bar must sit outside and not cover selected element'
     );
 
-    // 3. Inline word inside paragraph & tiny 6x6 decorative dot inside button resolve cleanly, while standalone 18x18 badge is selectable
-    const inlineWordBox = await page.locator('#inline-word').boundingBox();
-    assert(inlineWordBox);
-    await page.mouse.click(inlineWordBox.x + 10, inlineWordBox.y + 6);
+    // 2. Navigate UP from card -> #nav-card-row -> #nav-lab-wrapper, and 3. DOWN back to card
+    await page.locator('[data-testid="wl-nav-up"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#nav-card-row'));
+    await page.locator('[data-testid="wl-nav-up"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#nav-lab-wrapper'));
+    await page.locator('[data-testid="wl-nav-down"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#nav-card-row'));
+    await page.locator('[data-testid="wl-nav-down"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
+    record('Small card selection & UP/DOWN Element Navigator hierarchy traversal work', true);
+
+    // 4. LEFT / RIGHT sibling navigation (same parent, skips script/style/hidden, wraps around)
+    await page.locator('[data-testid="wl-nav-right"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-2'));
+    await page.locator('[data-testid="wl-nav-right"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-3'));
+    await page.locator('[data-testid="wl-nav-right"]').click();
     assert(
-      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#deep-paragraph'),
-      'Inline span inside <p> should resolve to #deep-paragraph'
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'),
+      'RIGHT sibling navigation must wrap around from last card to first'
     );
-
-    const dotBox = await page.locator('#tiny-deco-dot').boundingBox();
-    assert(dotBox);
-    await page.mouse.click(dotBox.x + 3, dotBox.y + 3);
+    await page.locator('[data-testid="wl-nav-left"]').click();
     assert(
-      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#dot-btn'),
-      'Tiny 6x6 decorative dot inside button should resolve to #dot-btn'
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-3'),
+      'LEFT sibling navigation must wrap around from first card to last and skip non-selectable nodes'
     );
+    record('LEFT/RIGHT Element Navigator skips non-selectable nodes and wraps around', true);
 
-    const smallBadgeBox = await page.locator('#small-badge').boundingBox();
-    assert(smallBadgeBox);
-    await page.mouse.click(smallBadgeBox.x + 9, smallBadgeBox.y + 9);
+    // 5. Activate Swap Tool -> verify initial selection behaves like Selection Tool + parent wrapper -> DOWN -> siblings -> click-swap & drag-swap!
+    await page.locator('[data-testid="wl-btn-swap"]').click();
+
+    // Select an incorrect outer parent wrapper (#nav-lab-wrapper): must show 0 swap candidates
+    const outerBox = await page.locator('#nav-lab-wrapper').boundingBox();
+    assert(outerBox);
+    await page.mouse.click(outerBox.x + outerBox.width - 8, outerBox.y + 8);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#nav-lab-wrapper'));
+    assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 0);
+
+    // Navigate DOWN into #nav-card-row then DOWN to #small-card-1
+    await page.locator('[data-testid="wl-nav-down"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#nav-card-row'));
+    await page.locator('[data-testid="wl-nav-down"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
+
+    // Navigate between siblings in Swap mode
+    await page.locator('[data-testid="wl-nav-right"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-2'));
+    await page.locator('[data-testid="wl-nav-left"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
+
+    // Eligible sibling swap candidates must now be visually highlighted (2 candidates: card-2 & card-3)
+    assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 2);
+    await page.locator('[data-testid="wl-swap-candidates-pill"]').waitFor({ state: 'visible' });
+
+    // Click sibling candidate #small-card-2 -> source stays #small-card-1, target staged, click explicit Swap!
+    const sc2ClickBox = await page.locator('#small-card-2').boundingBox();
+    assert(sc2ClickBox);
+    await page.mouse.click(sc2ClickBox.x + sc2ClickBox.width - 6, sc2ClickBox.y + 6);
     assert(
-      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-badge'),
-      'Standalone small 18x18 badge should be independently selectable'
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'),
+      'Source selection must stay #small-card-1 when staging sibling candidate'
     );
-    record('Smart targeting selects nested titles, prices, buttons & small badges while skipping overlays/wrappers', true);
+    await page.locator('[data-testid="wl-swap-target-box"]').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-swap-exec-btn"]').click();
+    await page.waitForTimeout(360);
 
-    // 4. Alt + Hover previews parent & Alt + Click selects nearest meaningful parent (skipping pure redundant wrappers)
-    await page.mouse.click(titleBox.x + 20, titleBox.y + titleBox.height / 2);
-    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-title'));
+    let swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
+    assert.deepEqual(swappedIds, ['small-card-2', 'small-card-1', 'small-card-3']);
 
-    await page.keyboard.down('Alt');
-    await page.mouse.move(titleBox.x + 24, titleBox.y + titleBox.height / 2);
-    await page.mouse.click(titleBox.x + 24, titleBox.y + titleBox.height / 2);
-    await page.keyboard.up('Alt');
+    // Verify source #small-card-1 stays selected & its candidate boxes recalculated in new DOM order!
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
+    assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 2);
 
-    const afterAltClickLabel = await page.locator('[data-testid="wl-select-label"]').innerText();
+    // 6. Drag the SAME source element (#small-card-1) back onto #small-card-2 directly in Swap mode!
+    const sc1AfterFirstSwap = await page.locator('#small-card-1').boundingBox();
+    const sc2AfterFirstSwap = await page.locator('#small-card-2').boundingBox();
+    assert(sc1AfterFirstSwap && sc2AfterFirstSwap);
+    await page.mouse.move(sc1AfterFirstSwap.x + sc1AfterFirstSwap.width / 2, sc1AfterFirstSwap.y + sc1AfterFirstSwap.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sc2AfterFirstSwap.x + sc2AfterFirstSwap.width / 2, sc2AfterFirstSwap.y + sc2AfterFirstSwap.height / 2, { steps: 14 });
+    await page.mouse.up();
+    await page.waitForTimeout(450);
+
+    swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
+    assert.deepEqual(swappedIds, ['small-card-1', 'small-card-2', 'small-card-3']);
+
+    // 7. Independently select BOTH swapped cards & images in Swap mode AND Select mode (no parent fallback!)
+    const sc1ImgAfter = await page.locator('#small-card-1-img').boundingBox();
+    const sc2ImgAfter = await page.locator('#small-card-2-img').boundingBox();
+    assert(sc1ImgAfter && sc2ImgAfter);
+
+    // While #small-card-1 is source selection, clicking #small-card-2-img stages #small-card-2 as target
+    await page.mouse.click(sc2ImgAfter.x + 12, sc2ImgAfter.y + 12);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
     assert(
-      afterAltClickLabel.includes('#overlay-card'),
-      `Alt+Click from #overlay-title should skip redundant wrappers and select #overlay-card, got ${afterAltClickLabel}`
+      (await page.locator('[data-testid="wl-swap-target-box"]').innerText()).includes('#small-card-2'),
+      'Clicking candidate sibling image must stage #small-card-2 while preserving source #small-card-1'
     );
 
-    // 5. Parent-selection cycling (Child -> Parent -> Cycle) + non-overlapping nested hover tag
-    await page.locator('[data-testid="wl-child-btn"]').click();
-    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-title'));
+    // Clicking non-candidate #small-card-1-img directly selects the image cleanly
+    await page.mouse.click(sc1ImgAfter.x + 12, sc1ImgAfter.y + 12);
+    const labelImgInSwap = await page.locator('[data-testid="wl-select-label"]').innerText();
+    assert(
+      labelImgInSwap.includes('#small-card-1-img'),
+      `Image inside swapped #small-card-1 must remain directly selectable in Swap mode, got ${labelImgInSwap}`
+    );
 
-    // Hover #overlay-title while #overlay-card is selected -> hover tag should flip below if top edges collide, or stay distinct
-    await page.locator('[data-testid="wl-parent-btn"]').click();
-    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#overlay-card'));
+    await page.locator('[data-testid="wl-btn-select"]').click();
+    const sc1PostPos = await page.locator('#small-card-1').boundingBox();
+    const sc2PostPos = await page.locator('#small-card-2').boundingBox();
+    assert(sc1PostPos && sc2PostPos);
 
-    const cycleBtn = page.locator('[data-testid="wl-cycle-btn"]');
-    await cycleBtn.waitFor({ state: 'visible' });
-    const cycleTextBefore = await cycleBtn.innerText();
-    await cycleBtn.click(); // cycles up or wraps cleanly
-    const labelAfterCycle = await page.locator('[data-testid="wl-select-label"]').innerText();
-    assert(labelAfterCycle !== afterAltClickLabel || cycleTextBefore.includes('/'));
-    record('Alt+Click parent selection and nested candidate cycling work cleanly', true);
+    await page.mouse.click(sc1PostPos.x + sc1PostPos.width - 6, sc1PostPos.y + 6);
+    assert(
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'),
+      'Swapped #small-card-1 must remain independently selectable without selecting parent'
+    );
+    await page.mouse.click(sc2PostPos.x + sc2PostPos.width - 6, sc2PostPos.y + 6);
+    assert(
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-2'),
+      'Swapped #small-card-2 must remain independently selectable without selecting parent'
+    );
+    await page.mouse.click(sc2ImgAfter.x + 12, sc2ImgAfter.y + 12);
+    assert(
+      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-2-img'),
+      'Swapped #small-card-2 image must remain independently selectable in Select mode'
+    );
+    record('Selection-first Swap Tool, wrapper navigation, candidate staging & post-swap reselection work', true);
 
-    // 6. Verify smart targeting works consistently in Style & CSS Inspector and normal behavior works when inactive
-    await page.locator('[data-testid="wl-btn-inspector"]').click();
-    await page.mouse.click(priceBox.x + 12, priceBox.y + 8);
-    assert.equal(await page.locator('[data-testid="wl-inspector-id"]').innerText(), '#overlay-price');
-    await page.locator('[data-testid="wl-btn-inspector"]').click(); // toggle off -> activeTool === null
-    await page.locator('#buy-2').click();
-    record('Smart targeting integrates across tools without breaking inactive page behavior', true);
+    // 8. Swap #small-card-1 & #small-card-2 again, verify sibling arrows & Undo/Redo
+    await page.locator('[data-testid="wl-btn-swap"]').click();
+    await page.mouse.click(sc1PostPos.x + sc1PostPos.width - 6, sc1PostPos.y + 6);
+    await page.mouse.move(sc1PostPos.x + sc1PostPos.width / 2, sc1PostPos.y + sc1PostPos.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sc2PostPos.x + sc2PostPos.width / 2, sc2PostPos.y + sc2PostPos.height / 2, { steps: 14 });
+    await page.mouse.up();
+    await page.waitForTimeout(450);
+
+    swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
+    assert.deepEqual(swappedIds, ['small-card-2', 'small-card-1', 'small-card-3']);
+
+    // Order is [small-card-2, small-card-1, small-card-3]; #small-card-1 is selected -> LEFT -> #small-card-2, RIGHT -> #small-card-1 -> #small-card-3
+    await page.locator('[data-testid="wl-nav-left"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-2'));
+    await page.locator('[data-testid="wl-nav-right"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
+    await page.locator('[data-testid="wl-nav-right"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-3'));
+    record('Post-swap sibling navigator arrows & candidate recalculation stay synchronized', true);
+
+    await page.locator('[data-testid="wl-btn-undo"]').click();
+    await page.waitForTimeout(150);
+    swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
+    assert.deepEqual(swappedIds, ['small-card-1', 'small-card-2', 'small-card-3']);
+
+    await page.locator('[data-testid="wl-btn-redo"]').click();
+    await page.waitForTimeout(150);
+    swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
+    assert.deepEqual(swappedIds, ['small-card-2', 'small-card-1', 'small-card-3']);
+    record('Repeated swapping & Undo/Redo on swapped elements work reliably', true);
+
+    // 9. Swap persistent fixture cards (#product-1 & #product-2) via click-to-stage + Swap, Save, Refresh, then reselect & navigate
+    const pr1Box = await page.locator('#product-1').boundingBox();
+    const pr2Box = await page.locator('#product-2').boundingBox();
+    assert(pr1Box && pr2Box);
+    await page.mouse.click(pr1Box.x + pr1Box.width - 6, pr1Box.y + 6);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#product-1'));
+    await page.mouse.click(pr2Box.x + pr2Box.width - 6, pr2Box.y + 6);
+    await page.locator('[data-testid="wl-swap-exec-btn"]').click();
+    await page.waitForTimeout(360);
+
+    await page.locator('[data-testid="wl-btn-save"]').click();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(400);
+
+    const prodIdsAfterReload = await page.locator('#product-grid > .product-card').evaluateAll((els) => els.map((e) => e.id));
+    assert.deepEqual(prodIdsAfterReload, ['product-2', 'product-1', 'product-3']);
+
+    await activateWebLego(sw, ecomUrl);
+    await toolbar.waitFor({ state: 'visible' });
+
+    // Select & navigate across swapped cards after refresh, and verify Style/Inspector/Resize work
+    await page.locator('[data-testid="wl-btn-style"]').click();
+    const pr2ReloadBox = await page.locator('#product-2').boundingBox();
+    assert(pr2ReloadBox);
+    await page.mouse.click(pr2ReloadBox.x + pr2ReloadBox.width - 6, pr2ReloadBox.y + 6);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#product-2'));
+    await page.locator('[data-testid="wl-nav-right"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#product-1'));
+    await page.locator('[data-testid="wl-nav-down"]').click();
+    const childTag = await page.locator('[data-testid="wl-select-label"]').innerText();
+    assert(childTag.includes('product-title'), `DOWN from #product-1 should select title child, got ${childTag}`);
+
+    // Verify normal webpage interactions work when editing is inactive & Reset cleans up
+    await page.locator('[data-testid="wl-btn-settings"]').click();
+    await page.locator('[data-testid="wl-reset-page"]').click();
+    await page.locator('[data-testid="wl-btn-style"]').click(); // ensure activeTool === null or toggle off
+    await page.locator('[data-testid="wl-btn-close"]').click();
+    await page.waitForTimeout(350);
+    await page.locator('#buy-1').click();
+    assert.equal(await page.locator('#cart-count').innerText(), 'Cart: 1');
+    record('Post-swap persistence, post-reload Element Navigator & inactive page behavior verified', true);
 
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);

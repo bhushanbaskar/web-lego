@@ -56,6 +56,119 @@
   transition: top 50ms linear, left 50ms linear, width 50ms linear, height 50ms linear;
 }
 
+.wl-swap-candidate-box {
+  position: fixed;
+  pointer-events: none;
+  border: 1.5px dashed rgba(16, 185, 129, 0.82);
+  background: rgba(16, 185, 129, 0.05);
+  border-radius: 7px;
+  z-index: 16;
+  transition: top 80ms ease, left 80ms ease, width 80ms ease, height 80ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.wl-swap-candidate-box.hovered {
+  border-style: solid;
+  border-width: 2px;
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.13);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+.wl-swap-candidate-tag {
+  position: absolute;
+  left: 0;
+  top: -20px;
+  background: #141416;
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 9.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wl-swap-candidate-box.hovered .wl-swap-candidate-tag {
+  background: #064e3b;
+  color: #ecfdf5;
+  border-color: rgba(16, 185, 129, 0.72);
+}
+
+.wl-swap-candidate-tag.below {
+  top: auto;
+  bottom: -20px;
+}
+
+.wl-swap-exec-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #0099ff;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 2px 9px;
+  font-family: "Geist", -apple-system, sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, transform 100ms ease;
+}
+
+.wl-swap-exec-btn:hover {
+  background: #1aa3ff;
+}
+
+.wl-swap-exec-btn:active {
+  transform: scale(0.96);
+}
+
+.wl-swap-cancel-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #d4d4d8;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-family: "Geist", -apple-system, sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.wl-swap-cancel-btn:hover {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fecaca;
+}
+
+.wl-swap-hint-pill {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10px;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+.wl-select-box.swap-locked {
+  border-color: #0099ff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 18px rgba(0, 153, 255, 0.22);
+}
+
+.wl-select-dot.locked {
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.26);
+}
+
 .wl-hover-tag {
   position: absolute;
   left: 0;
@@ -92,43 +205,105 @@
 .wl-select-bar {
   position: absolute;
   left: -2px;
-  top: -27px;
+  bottom: calc(100% + 6px);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  background: #2563eb;
+  gap: 6px;
+  background: #171719;
   color: #f4f4f5;
-  border-radius: 6px;
-  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  padding: 3px 5px 3px 8px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   pointer-events: auto;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), 0 1px 3px rgba(0, 0, 0, 0.35);
   user-select: none;
 }
 
-.wl-select-bar.wl-select-bar-below {
-  top: auto;
-  bottom: -27px;
+.wl-select-bar.align-right {
+  left: auto;
+  right: -2px;
 }
 
-.wl-parent-btn {
+.wl-select-bar.wl-select-bar-below {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+
+.wl-select-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #0099ff;
+  box-shadow: 0 0 0 2px rgba(0, 153, 255, 0.22);
+  flex-shrink: 0;
+}
+
+.wl-select-label {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #e4e4e7;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wl-nav-divider {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.wl-elem-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.wl-nav-btn {
   appearance: none;
   border: none;
-  background: rgba(255, 255, 255, 0.2);
-  color: #f4f4f5;
-  border-radius: 4px;
-  padding: 1px 5px;
-  font-size: 10px;
-  font-weight: 600;
+  background: transparent;
+  color: #a1a1aa;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  line-height: 1.3;
-  transition: background 120ms ease;
+  outline: none;
+  transition: background-color 120ms ease, color 120ms ease, transform 100ms ease;
 }
 
-.wl-parent-btn:hover {
-  background: rgba(255, 255, 255, 0.32);
+.wl-nav-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.wl-nav-btn:active:not(:disabled) {
+  transform: scale(0.92);
+  background: rgba(0, 153, 255, 0.24);
+  color: #ffffff;
+}
+
+.wl-nav-btn:focus-visible {
+  box-shadow: 0 0 0 1.5px #0099ff;
+  color: #ffffff;
+}
+
+.wl-nav-btn:disabled {
+  opacity: 0.26;
+  cursor: not-allowed;
 }
 
 .wl-resize-handle {

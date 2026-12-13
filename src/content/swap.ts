@@ -98,6 +98,12 @@ export interface SwappableTarget {
   siblings: HTMLElement[];
 }
 
+export interface SwapGroup {
+  container: HTMLElement;
+  candidates: HTMLElement[];
+  allItems: HTMLElement[];
+}
+
 export interface SwapCallbacks {
   onSwapStart?: () => void;
   onSwapCommitted: (
@@ -245,7 +251,10 @@ export class SwapManager {
   private activeSwapy: Swapy | null = null;
   private isDragging = false;
   private settleTimer: number | null = null;
+  private lastSwapActivityAt = 0;
   private preSwapyInline = new WeakMap<HTMLElement, PreSwapyInlineBackup>();
+  private preSwapyDescInline = new WeakMap<HTMLElement, PreSwapyInlineBackup>();
+  private preSwapyImgPointerEvents = new WeakMap<HTMLImageElement, string>();
 
   constructor(editor: PageEditorEngine) {
     this.editor = editor;
@@ -330,42 +339,191 @@ export class SwapManager {
     return null;
   }
 
+  findSwapGroupForElement(
+    selectedEl: HTMLElement,
+    flowAnchor?: HTMLElement
+  ): SwapGroup | null {
+    if (!selectedEl.isConnected || isExtensionUI(selectedEl)) return null;
+    if (!isEligibleSwapItem(selectedEl)) return null;
+
+    const anchor = flowAnchor && flowAnchor.isConnected ? flowAnchor : selectedEl;
+    let parent = anchor.parentElement;
+    while (parent && parent.hasAttribute(SWAP_SLOT_ATTR)) {
+      parent = parent.parentElement;
+    }
+    if (!parent || !(parent instanceof HTMLElement)) return null;
+
+    const evalResult = evaluateContainer(parent, selectedEl);
+    if (!evalResult) return null;
+
+    // When a container mixes matching-class cards with a single odd child, prefer siblings sharing classes
+    const myClasses = getCleanClasses(selectedEl);
+    let compatible = evalResult.eligible;
+    if (myClasses.length > 0) {
+      const classMatched = evalResult.eligible.filter(
+        (el) => el === selectedEl || getCleanClasses(el).some((cls) => myClasses.includes(cls))
+      );
+      if (classMatched.length >= 2) {
+        compatible = classMatched;
+      }
+    }
+
+    const candidates = compatible.filter((el) => el !== selectedEl);
+    if (candidates.length === 0) return null;
+
+    return {
+      container: parent,
+      candidates,
+      allItems: evalResult.eligible,
+    };
+  }
+
+  /**
+   * Swaps two eligible sibling elements via Swapy's slot/order model while
+   * preserving original DOM element identity and animating smoothly.
+   */
+  swapPair(
+    container: HTMLElement,
+    sourceEl: HTMLElement,
+    targetEl: HTMLElement,
+    callbacks: SwapCallbacks
+  ): boolean {
+    if (sourceEl === targetEl || !sourceEl.isConnected || !targetEl.isConnected) {
+      return false;
+    }
+    if (this.isDragging) return false;
+
+    const activated = this.activateContainer(container, callbacks);
+    if (!activated) return false;
+
+    const baseline = this.ensureBaseline(container);
+    const slotA = sourceEl.parentElement;
+    const slotB = targetEl.parentElement;
+    if (
+      !(slotA instanceof HTMLElement) ||
+      !(slotB instanceof HTMLElement) ||
+      !slotA.hasAttribute(SWAP_SLOT_ATTR) ||
+      !slotB.hasAttribute(SWAP_SLOT_ATTR) ||
+      slotA === slotB
+    ) {
+      this.teardownActiveContainer();
+      return false;
+    }
+
+    const rectABefore = sourceEl.getBoundingClientRect();
+    const rectBBefore = targetEl.getBoundingClientRect();
+
+    this.lastSwapActivityAt = Date.now();
+    callbacks.onSwapStart?.();
+
+    moveNodePreservingState(slotB, sourceEl, null);
+    moveNodePreservingState(slotA, targetEl, null);
+
+    // Compute updated slot order relative to baseline items
+    const slots = Array.from(container.children).filter(
+      (child): child is HTMLElement =>
+        child instanceof HTMLElement && child.hasAttribute(SWAP_SLOT_ATTR)
+    );
+    const order: number[] = [];
+    for (const slot of slots) {
+      const item = slot.querySelector(`[${SWAP_ITEM_ATTR}="true"]`);
+      if (item instanceof HTMLElement) {
+        const idx = baseline.items.indexOf(item);
+        if (idx !== -1) order.push(idx);
+      }
+    }
+
+    if (order.length === baseline.items.length) {
+      callbacks.onSwapCommitted(baseline.key, baseline.fingerprint, order);
+    }
+
+    // Smooth FLIP exchange animation via Web Animations API
+    const rectAAfter = sourceEl.getBoundingClientRect();
+    const rectBAfter = targetEl.getBoundingClientRect();
+    const dxA = rectABefore.left - rectAAfter.left;
+    const dyA = rectABefore.top - rectAAfter.top;
+    const dxB = rectBBefore.left - rectBAfter.left;
+    const dyB = rectBBefore.top - rectBAfter.top;
+
+    const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    try {
+      sourceEl.animate?.(
+        [
+          { transform: `translate(${dxA}px, ${dyA}px)` },
+          { transform: 'translate(0px, 0px)' },
+        ],
+        { duration: 260, easing }
+      );
+      targetEl.animate?.(
+        [
+          { transform: `translate(${dxB}px, ${dyB}px)` },
+          { transform: 'translate(0px, 0px)' },
+        ],
+        { duration: 260, easing }
+      );
+    } catch {
+      // Ignore if WAAPI is unavailable
+    }
+
+    if (this.settleTimer !== null) {
+      window.clearTimeout(this.settleTimer);
+    }
+    this.settleTimer = window.setTimeout(() => {
+      this.settleTimer = null;
+      this.teardownActiveContainer(callbacks.onAnimationSettled);
+      callbacks.onSwapEnd?.(true);
+    }, 280);
+
+    return true;
+  }
+
   findSwappableTarget(rawTarget: EventTarget | null): SwappableTarget | null {
     if (!(rawTarget instanceof Element)) return null;
     if (isExtensionUI(rawTarget)) return null;
 
-    // Fast path when hovering inside the currently active Swapy container
+    // Fast path when hovering/clicking inside the currently active Swapy container
     if (this.activeContainer && this.activeContainer.isConnected) {
-      const activeItem = rawTarget.closest(`[${SWAP_ITEM_ATTR}="true"]`);
+      // If pointer landed on gap/padding of activeContainer itself, stay within this
+      // container rather than accidentally escalating to an outer grandparent container.
+      if (rawTarget === this.activeContainer) {
+        return null;
+      }
+
+      const activeSlot = rawTarget.closest(`[${SWAP_SLOT_ATTR}="true"]`);
       if (
-        activeItem instanceof HTMLElement &&
-        activeItem.parentElement?.hasAttribute(SWAP_SLOT_ATTR) &&
-        activeItem.parentElement.parentElement === this.activeContainer
+        activeSlot instanceof HTMLElement &&
+        activeSlot.parentElement === this.activeContainer
       ) {
-        const baseline = this.ensureBaseline(this.activeContainer);
-        return {
-          item: activeItem,
-          container: this.activeContainer,
-          siblings: baseline.items,
-        };
+        const activeItem =
+          rawTarget.closest(`[${SWAP_ITEM_ATTR}="true"]`) ??
+          activeSlot.querySelector(`[${SWAP_ITEM_ATTR}="true"]`);
+        if (
+          activeItem instanceof HTMLElement &&
+          activeItem.parentElement === activeSlot
+        ) {
+          const baseline = this.ensureBaseline(this.activeContainer);
+          return {
+            item: activeItem,
+            container: this.activeContainer,
+            siblings: baseline.items,
+          };
+        }
+        return null;
       }
     }
 
     let curr: Element | null = rawTarget;
-    let best: { item: HTMLElement; container: HTMLElement; siblings: HTMLElement[]; score: number } | null =
-      null;
 
     while (curr && curr.tagName.toLowerCase() !== 'body' && curr.tagName.toLowerCase() !== 'html') {
       if (curr instanceof HTMLElement && !curr.hasAttribute(SWAP_SLOT_ATTR)) {
         const parent = curr.parentElement;
         if (parent instanceof HTMLElement) {
           const evalResult = evaluateContainer(parent, curr);
-          if (evalResult && (!best || evalResult.score > best.score)) {
-            best = {
+          if (evalResult) {
+            return {
               item: curr,
               container: parent,
               siblings: evalResult.eligible,
-              score: evalResult.score,
             };
           }
         }
@@ -373,12 +531,7 @@ export class SwapManager {
       curr = curr.parentElement;
     }
 
-    if (!best) return null;
-    return {
-      item: best.item,
-      container: best.container,
-      siblings: best.siblings,
-    };
+    return null;
   }
 
   activateContainer(container: HTMLElement, callbacks: SwapCallbacks): boolean {
@@ -432,6 +585,20 @@ export class SwapManager {
           borderRadius: item.style.borderRadius,
         });
       }
+      for (const desc of Array.from(item.querySelectorAll('*'))) {
+        if (desc instanceof HTMLElement && !this.preSwapyDescInline.has(desc)) {
+          this.preSwapyDescInline.set(desc, {
+            transform: desc.style.transform,
+            transformOrigin: desc.style.transformOrigin,
+            position: desc.style.position,
+            zIndex: desc.style.zIndex,
+            borderRadius: desc.style.borderRadius,
+          });
+        }
+        if (desc instanceof HTMLImageElement && !this.preSwapyImgPointerEvents.has(desc)) {
+          this.preSwapyImgPointerEvents.set(desc, desc.style.pointerEvents);
+        }
+      }
 
       item.setAttribute('data-swapy-item', `wl-item-${origIdx}`);
       item.setAttribute(SWAP_ITEM_ATTR, 'true');
@@ -454,10 +621,12 @@ export class SwapManager {
         this.settleTimer = null;
       }
       this.isDragging = true;
+      this.lastSwapActivityAt = Date.now();
       callbacks.onSwapStart?.();
     });
 
     swapy.onSwap((evt) => {
+      this.lastSwapActivityAt = Date.now();
       const order: number[] = [];
       for (const entry of evt.newSlotItemMap.asArray) {
         const match = entry.item.match(/^wl-item-(\d+)$/);
@@ -472,6 +641,8 @@ export class SwapManager {
 
     swapy.onSwapEnd((evt) => {
       this.isDragging = false;
+      this.lastSwapActivityAt = Date.now();
+      this.restoreContainerImages(container);
       callbacks.onSwapEnd?.(evt.hasChanged);
       if (this.settleTimer !== null) {
         window.clearTimeout(this.settleTimer);
@@ -479,13 +650,24 @@ export class SwapManager {
       this.settleTimer = window.setTimeout(() => {
         this.settleTimer = null;
         this.restorePreSwapyInlineForContainer(container);
-        callbacks.onAnimationSettled?.();
+        this.teardownActiveContainer(callbacks.onAnimationSettled);
       }, 360);
     });
 
     this.activeContainer = container;
     this.activeSwapy = swapy;
     return true;
+  }
+
+  private restoreContainerImages(container: HTMLElement): void {
+    for (const img of Array.from(container.querySelectorAll('img'))) {
+      if (!(img instanceof HTMLImageElement)) continue;
+      if (this.preSwapyImgPointerEvents.has(img)) {
+        img.style.pointerEvents = this.preSwapyImgPointerEvents.get(img) ?? '';
+      } else if (img.style.pointerEvents === 'none') {
+        img.style.pointerEvents = '';
+      }
+    }
   }
 
   private restoreItemInline(item: HTMLElement): void {
@@ -496,13 +678,25 @@ export class SwapManager {
       item.style.position = '';
       item.style.zIndex = '';
       item.style.borderRadius = '';
-      return;
+    } else {
+      item.style.transform = saved.transform;
+      item.style.transformOrigin = saved.transformOrigin;
+      item.style.position = saved.position;
+      item.style.zIndex = saved.zIndex;
+      item.style.borderRadius = saved.borderRadius;
     }
-    item.style.transform = saved.transform;
-    item.style.transformOrigin = saved.transformOrigin;
-    item.style.position = saved.position;
-    item.style.zIndex = saved.zIndex;
-    item.style.borderRadius = saved.borderRadius;
+
+    for (const desc of Array.from(item.querySelectorAll('*'))) {
+      if (!(desc instanceof HTMLElement)) continue;
+      const savedDesc = this.preSwapyDescInline.get(desc);
+      if (savedDesc && desc.style.transformOrigin === '0px 0px') {
+        desc.style.transform = savedDesc.transform;
+        desc.style.transformOrigin = savedDesc.transformOrigin;
+        desc.style.position = savedDesc.position;
+        desc.style.zIndex = savedDesc.zIndex;
+        desc.style.borderRadius = savedDesc.borderRadius;
+      }
+    }
   }
 
   private restorePreSwapyInlineForContainer(container: HTMLElement): void {
@@ -513,6 +707,7 @@ export class SwapManager {
         this.restoreItemInline(item);
       }
     }
+    this.restoreContainerImages(container);
   }
 
   teardownActiveContainer(onReconcileAfterCleanup?: () => void): void {
@@ -529,6 +724,7 @@ export class SwapManager {
 
     if (swapy) {
       try {
+        swapy.enable(false);
         swapy.destroy();
       } catch {
         // Ignore if DOM already detached
@@ -541,23 +737,45 @@ export class SwapManager {
           child instanceof HTMLElement && child.hasAttribute(SWAP_SLOT_ATTR)
       );
 
+      const unwrappedItems: HTMLElement[] = [];
       for (const slot of slots) {
         slot.removeAttribute('data-swapy-highlighted');
-        const item = slot.firstElementChild;
-        if (item instanceof HTMLElement) {
-          item.removeAttribute('data-swapy-item');
-          item.removeAttribute('data-swapy-dragging');
-          item.removeAttribute(SWAP_ITEM_ATTR);
-          this.restoreItemInline(item);
-          this.preSwapyInline.delete(item);
-          moveNodePreservingState(container, item, slot);
+        for (const item of Array.from(slot.children)) {
+          if (item instanceof HTMLElement) {
+            item.removeAttribute('data-swapy-item');
+            item.removeAttribute('data-swapy-dragging');
+            item.removeAttribute(SWAP_ITEM_ATTR);
+            this.restoreItemInline(item);
+            this.preSwapyInline.delete(item);
+            moveNodePreservingState(container, item, slot);
+            unwrappedItems.push(item);
+          }
         }
         slot.remove();
       }
 
+      this.restoreContainerImages(container);
       container.style.userSelect = '';
       container.style.webkitUserSelect = '';
       onReconcileAfterCleanup?.();
+
+      // Guard against a final Swapy requestAnimationFrame tick firing right after destroy()
+      if (Date.now() - this.lastSwapActivityAt < 450 && unwrappedItems.length > 0) {
+        window.requestAnimationFrame(() => {
+          if (this.activeContainer === container) return;
+          for (const item of unwrappedItems) {
+            if (item.isConnected && !this.editor.getKeyForElement(item)) {
+              if (item.style.transformOrigin === '0px 0px') {
+                item.style.transform = '';
+                item.style.transformOrigin = '';
+                item.style.position = '';
+                item.style.zIndex = '';
+                item.style.borderRadius = '';
+              }
+            }
+          }
+        });
+      }
     }
   }
 

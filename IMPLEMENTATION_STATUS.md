@@ -2,8 +2,8 @@
 
 **Tagline:** The internet is your canvas. Build the web your way.  
 **Last Updated:** 2026-12-13  
-**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 754.61 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
-**E2E Verification:** `npm run test:e2e` — **54/54 checks passed** in Chromium with unpacked extension loaded
+**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 764.90 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
+**E2E Verification:** `npm run test:e2e` — **57/57 checks passed** in Chromium with unpacked extension loaded
 
 ---
 
@@ -77,22 +77,22 @@
 | ID | Feature | Status | Notes |
 |---|---|---|---|
 | F.1 | CSS Inspector & Live CSS Playground (`inspector` tool, `I` shortcut) | VERIFIED | Shadow DOM Notion-dark inspector with element metadata, `::before`/`::after` pseudo-element support, inherited detection, 8 expandable CSS categories, live property search, `Experiments` inline editing with `CSS.supports()` validation, original vs. modified diffing, individual reset, `Discard All`, `Reset`, `Save` persistence, Undo/Redo, and responsive viewport-safe placement |
-| F.2 | Swap Tool (`swap` tool, `W` shortcut, powered by Swapy) | VERIFIED | Sibling-container compatibility detection, temporary non-destructive slot shells (`createSwapy` with `swapMode: 'drop'` & FLIP animation), hover/container/drag/drop-target overlays, live DOM node identity & listener/form/inline-style preservation, clean deactivation teardown, Undo/Redo, `Save`/reload persistence, and `Reset` |
-| F.3 | Smart Element Targeting & Nested Selection (`targeting.ts`) | VERIFIED | Coordinate-aware `elementsFromPoint` + ancestor candidate scoring prioritizing specific semantic leaves, media, interactive controls & repeated Flex/Grid siblings while skipping transparent overlays, redundant pass-through wrappers & inline formatting spans; `Alt + Hover` / `Alt + Click` parent selection, `↑ Parent` / `↓ Child` / `↻` cycling, and non-overlapping nested hover outlines |
+| F.2 | Swap Tool (`swap` tool, `W` shortcut, powered by Swapy) | VERIFIED | Selection-first Swap UX matching Selection Tool (`resolveElementAtPoint` + Element Navigator `UP`/`DOWN`/`LEFT`/`RIGHT`); lazy sibling-group evaluation (`findSwapGroupForElement`) & visual candidate/target highlights; both direct drag-to-swap (`>= 5px` lazy Swapy slot activation) and click-to-stage + explicit `⇄ Swap` (`swapPair`); automatic post-swap slot teardown, live DOM identity & listener/form/inline-style preservation, repeated swaps, Undo/Redo, `Save`/reload persistence, and `Reset` |
+| F.3 | Element Navigator & Swap Reselection Fix (`targeting.ts`, `Overlays.tsx`, `swap.ts`) | VERIFIED | Deterministic DOM hit-testing (`resolveElementAtPoint`) without bounding-box parent promotion; compact Notion-dark 4-arrow **Element Navigator** (`UP` parent, `DOWN` child, `LEFT`/`RIGHT` siblings with wrap-around & non-selectable filtering); fixed Swap reselection regression by deferring Swapy slot wrapping until active drag (`>= 5px`) and tearing down slots automatically after each swap with restored `img` `pointer-events` and descendant Flip styles |
 
 ---
 
-## Smart Element Targeting Algorithm (`src/content/targeting.ts`)
+## Element Navigator & Selection-First Swap Architecture
 
-1. **Stacked Hit Discovery (`resolveSmartTarget`):** Collects all non-Web-Lego elements under `(clientX, clientY)` via `document.elementsFromPoint` (plus `rawTarget`), normalizes SVG internal child shapes to `<svg>` or compact interactive parents (`<button>` / compact `<a>`), and builds a deduplicated ancestor candidate list stopping before `<body>`/`<html>`.
-2. **Context-Aware Candidate Scoring (`scoreCandidate`):**
-   - **Semantic Value:** Prioritizes interactive controls (`button`, compact `a`, `input`, `select`, `textarea`, `summary`, `label`), media (`img`, `video`, `canvas`, `svg`), semantic blocks (`h1`–`h6`, `p`, `li`, `blockquote`, `code`, `td`, etc.), and leaf text/visual badges over unstyled generic containers.
-   - **Sibling & Layout Awareness (`getSiblingStats`):** Rewards repeated siblings sharing clean classes or structured layout context inside Flexbox/Grid parents when the candidate does not enclose an already-meaningful smaller target under the cursor.
-   - **Compactness vs. Giant Wrappers:** Rewards compact elements (`area <= 100000`) and penalizes oversized containers (`> 40%` / `> 70%` viewport area) and oversized `<a>` cards containing structured children.
-   - **Noise Suppression:** Strongly penalizes transparent full-parent overlay masks (`isTransparentOverlay`), single-child pass-through `<div>`/`<span>` wrappers with zero visual box/padding and matching bounds (`isRedundantSingleChildWrapper`), inline formatting spans inside semantic leaves (`isInlineInsideSemanticLeaf`, e.g., `button > span`, `p > span`), tiny `<10px` non-text decorative dots (`isTinyDecorative`), and generic enclosing containers when an unpenalized meaningful child lies directly under the cursor.
-3. **Nested Navigation & Anti-Overlap Feedback (`Overlays.tsx`, `WebLegoApp.tsx`):**
-   - **`Alt + Hover` / `Alt + Click`:** Previews and steps up to `getNextMeaningfulParent` (skipping redundant/overlay wrappers) instead of raw DOM `parentElement`.
-   - **`↑ Parent` / `↓ Child` / `↻` Cycle Bar:** Maintains child history (`childStack`) and candidate chain (`nestedCandidates`) inside `.wl-select-bar` (`[data-testid="wl-select-label"]`), and switches `.wl-hover-box.nested` to violet + flips `.wl-hover-tag.below` when nested inside the currently selected bounds.
+1. **Predictable Hit-Testing Separated from Navigation (`src/content/targeting.ts`):**
+   - `resolveElementAtPoint` evaluates `document.elementsFromPoint(clientX, clientY)` top-down, filters out Web Lego UI (`isExtensionUI`), `IGNORED_TAGS`, hidden/zero-size nodes, `pointer-events: none`, transparent full-parent overlays (`isTransparentOverlay`), and internal Swapy slot shells (`[data-web-lego-swap-slot]`), and maps SVG internal primitives/inline formatting spans inside semantic leaves (`button`/`a`/`h1`–`h6`/`p`/`li`) cleanly without ever auto-promoting a small element to a larger wrapper or container.
+2. **4-Way Element Navigator (`Overlays.tsx`, `WebLegoApp.tsx`):**
+   - Rendered in `.wl-select-bar` cleanly outside the selected element's bounding box (`Geist Mono` tag + short identifier badge + `UP`/`DOWN`/`LEFT`/`RIGHT` arrow buttons and `Alt+Arrow` shortcuts). Works inside Swap Tool so accidentally selected parent wrappers can be navigated down to cards and across siblings.
+   - `getNavigatorParent`, `getNavigatorChild` (restoring the visited child when stepping back down), and `getNavigatorSibling` transparently traverse across Swapy slot shells/portals while skipping `script`, `style`, hidden nodes, and Web Lego UI, and wrapping sibling traversal cleanly.
+3. **Selection-First Swap & Reselection Fixes (`src/content/swap.ts`, `src/content/WebLegoApp.tsx`, `src/content/identifier.ts`):**
+   - Activating Swap Tool initially uses the exact same hover & click selection behavior as Selection Tool (`resolveElementAtPoint`) with zero premature Swapy DOM wrappers on hover or stationary clicks.
+   - Once a source element is selected, `findSwapGroupForElement` checks its actual DOM parent to identify safe compatible swap siblings (`.wl-swap-candidate-box`). Users can either drag the selected element (`>= 5px` lazy Swapy slot activation) onto a sibling OR click a sibling candidate (staging `.wl-swap-target-box` while preserving the source selection) and click `⇄ Swap` (`swapPair`).
+   - Swapy temporary slots tear down automatically after each swap settles (`teardownActiveContainer`), restoring `<img>` `pointer-events`, descendant inline Flip transforms, and trailing `rAF` frames while keeping the original DOM element selected with recalculated sibling positions for repeated swaps.
 
 ---
 
@@ -152,10 +152,13 @@ Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` acros
 | 48 | Swap exchanges flexbox children while preserving form values & inline styles | PASS |
 | 49 | Swap exchanges CSS Grid dashboard cards accurately | PASS |
 | 50 | Swap handles dynamic Custom Elements without `offsetWidth` errors | PASS |
-| 51 | Smart targeting selects nested titles, prices, buttons & small badges while skipping overlays/wrappers | PASS |
-| 52 | Alt+Click parent selection and nested candidate cycling work cleanly | PASS |
-| 53 | Smart targeting integrates across tools without breaking inactive page behavior | PASS |
-| 54 | Zero console/page errors across all 3 pages | PASS |
+| 51 | Small card selection & UP/DOWN Element Navigator hierarchy traversal work | PASS |
+| 52 | LEFT/RIGHT Element Navigator skips non-selectable nodes and wraps around | PASS |
+| 53 | Selection-first Swap Tool, wrapper navigation, candidate staging & post-swap reselection work | PASS |
+| 54 | Post-swap sibling navigator arrows & candidate recalculation stay synchronized | PASS |
+| 55 | Repeated swapping & Undo/Redo on swapped elements work reliably | PASS |
+| 56 | Post-swap persistence, post-reload Element Navigator & inactive page behavior verified | PASS |
+| 57 | Zero console/page errors across all 3 pages | PASS |
 
 ---
 
