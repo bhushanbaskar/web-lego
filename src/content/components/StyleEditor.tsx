@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   AlignCenter,
   AlignJustify,
@@ -10,6 +11,7 @@ import {
 import { StyleOverrides } from '../../shared/types';
 import { readComputedStyleDefaults } from '../editor';
 import { getElementLabel } from '../identifier';
+import { getPanelMotionProps } from '../motionPresets';
 import { ColorPicker } from './ColorPicker';
 import { DarkSelect, DarkSelectOption } from './DarkSelect';
 import { RectBox } from './Overlays';
@@ -135,6 +137,8 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
   const panelRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const dragOffset = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const motionProps = getPanelMotionProps(prefersReducedMotion);
 
   const defaults = useMemo(() => {
     if (!selectedEl) return null;
@@ -143,8 +147,8 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
 
   useEffect(() => {
     if (!selectedEl || !selectedRect) return;
-    const panelWidth = 296;
-    const panelHeight = 472;
+    const panelWidth = 304;
+    const panelHeight = panelRef.current?.offsetHeight || 500;
     const gap = 14;
 
     let x = window.innerWidth - panelWidth - 18;
@@ -159,18 +163,18 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
       x = Math.max(12, window.innerWidth - panelWidth - 16);
     }
 
-    const barX = toolbarPos?.x ?? (window.innerWidth - 450) / 2;
-    const barY = toolbarPos?.y ?? window.innerHeight - 74;
-    const barW = 460;
+    const barX = toolbarPos?.x ?? (window.innerWidth - 520) / 2;
+    const barY = toolbarPos?.y ?? window.innerHeight - 76;
+    const barW = 540;
     const overlapsBarX = x < barX + barW && x + panelWidth > barX;
 
     const maxBottomLimit = overlapsBarX
-      ? Math.min(window.innerHeight - 16, barY - 14)
+      ? Math.min(window.innerHeight - 16, barY - 16)
       : window.innerHeight - 16;
 
     let y = Math.max(12, Math.min(selectedRect.top, maxBottomLimit - panelHeight));
-    if (overlapsBarX && y + panelHeight > barY - 8 && barY + 58 + panelHeight <= window.innerHeight - 12) {
-      y = barY + 58;
+    if (overlapsBarX && y + panelHeight > barY - 10 && barY + 60 + panelHeight <= window.innerHeight - 12) {
+      y = barY + 60;
     }
 
     setPos({ x: Math.round(x), y: Math.round(y) });
@@ -209,19 +213,25 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
 
   if (!selectedEl || !defaults) {
     return (
-      <div
+      <motion.div
         ref={panelRef}
         className="wl-panel"
         data-testid="wl-style-panel"
         data-web-lego-ui="true"
         style={{ right: '18px', top: '18px' }}
         onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        {...motionProps}
       >
-        <div className="wl-panel-header">
-          <div className="wl-panel-title">Style Editor</div>
+        <div className="wl-panel-header" style={{ cursor: 'default' }}>
+          <div>
+            <div className="wl-panel-title">Style Editor</div>
+            <div className="wl-panel-subtitle">Visual Style Controls</div>
+          </div>
           <button
             type="button"
             className="wl-icon-close"
+            data-testid="wl-style-close"
             aria-label="Close style editor"
             onClick={onClose}
           >
@@ -233,7 +243,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
             Select any element on the page to customize its colors, typography, shape, and spacing.
           </div>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
@@ -257,7 +267,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
     : { right: '18px', top: '18px' };
 
   return (
-    <div
+    <motion.div
       ref={panelRef}
       className="wl-panel"
       data-testid="wl-style-panel"
@@ -265,6 +275,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
       style={panelStyle}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
+      {...motionProps}
     >
       <div className="wl-panel-header" onPointerDown={startDrag}>
         <div>
@@ -522,6 +533,6 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           Reset Element
         </button>
       </div>
-    </div>
+    </motion.div>
   );
 };

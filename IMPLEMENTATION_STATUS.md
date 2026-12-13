@@ -2,8 +2,8 @@
 
 **Tagline:** The internet is your canvas. Build the web your way.  
 **Last Updated:** 2026-12-13  
-**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 506.98 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
-**E2E Verification:** `npm run test:e2e` — **31/31 checks passed** in Chromium with unpacked extension loaded
+**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 709.11 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
+**E2E Verification:** `npm run test:e2e` — **45/45 checks passed** in Chromium with unpacked extension loaded
 
 ---
 
@@ -68,9 +68,15 @@
 | UP.2 | Keyboard Shortcut Active-State Fix | VERIFIED | Prevented sticky mouse `:focus` rings & cleared Shadow DOM activeElement on shortcut switch |
 | UP.3 | Toolbar Icon & Smooth Capsule Upgrade | VERIFIED | Smooth filled solid SVG icons (`ToolbarIcons.tsx`), deep black pill (`#171719`), `36×36px` buttons |
 | UP.4 | Hover-Reveal Move Ear & macOS Uplift | VERIFIED | Darker black (`#0a0a0b`) `Move Toolbar` ear slides from behind `×` on hover; `motion/react` dock uplift wave |
-| UP.5 | Inter Variable Typography | VERIFIED | Self-hosted `@fontsource-variable/inter` (`100..900`) registered for Shadow DOM |
-| UP.6 | Mac Genie Toolbar Animation | VERIFIED | `motion/react` `AnimatePresence` + dock radial glow (`prefers-reduced-motion` aware) |
-| UP.7 | Upgraded Range Slider | VERIFIED | `@radix-ui/react-slider` styled in Notion dark theme for `Opacity` (numeric box properties migrated to `px` inputs in `BF.8`) |
+| UP.5 | Geist Font System (`Geist` + `Geist Mono` + `Geist Pixel`) | VERIFIED | Self-hosted `geist` package (`Geist-Variable.woff2`, `GeistMono-Variable.woff2`, `GeistPixel-Square.woff2`) registered for Shadow DOM DX aesthetic |
+| UP.6 | Mac Genie & Smooth Modal Animations | VERIFIED | `motion/react` `AnimatePresence` + `motionPresets.ts` smooth open/close transitions across toolbar, panels, toast & popovers (`prefers-reduced-motion` aware) |
+| UP.7 | Sleek Dark Surfaces & Electric-Blue Slider | VERIFIED | Matte `#141414` panels (`16px` radius), `#252525` controls with `#0099ff` focus/active accents, and sleek `#0099ff` Radix slider track |
+
+## Feature Additions (All Verified)
+
+| ID | Feature | Status | Notes |
+|---|---|---|---|
+| F.1 | CSS Inspector & Live CSS Playground (`inspector` tool, `I` shortcut) | VERIFIED | Shadow DOM Notion-dark inspector with element metadata, `::before`/`::after` pseudo-element support, inherited detection, 8 expandable CSS categories, live property search, `Experiments` inline editing with `CSS.supports()` validation, original vs. modified diffing, individual reset, `Discard All`, `Reset`, `Save` persistence, Undo/Redo, and responsive viewport-safe placement |
 
 ---
 
@@ -82,9 +88,9 @@ Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` acros
 |---|---|---|
 | 1 | Extension loads & service worker starts | PASS |
 | 2 | Initial state has no active editing tool and leaves page normal | PASS |
-| 3 | Every tool (`select`, `move`, `resize`, `hide`, `style`) toggles on/off cleanly | PASS |
+| 3 | Every tool (`select`, `move`, `resize`, `hide`, `style`, `inspector`) toggles on/off cleanly | PASS |
 | 4 | Switching directly between tools (mouse & keyboard) highlights only active tool | PASS |
-| 5 | Hover-reveal Move ear, macOS uplift animation, dimensions & Inter Variable verified | PASS |
+| 5 | Hover-reveal Move ear, macOS uplift animation, dimensions & Geist Font System verified | PASS |
 | 6 | Shadow DOM isolates toolbar from host CSS | PASS |
 | 7 | Toolbar drag-to-reposition works | PASS |
 | 8 | Hover highlights webpage element when tool active | PASS |
@@ -110,7 +116,21 @@ Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` acros
 | 28 | Links, video playback, checkboxes, buttons & forms work normally when inactive | PASS |
 | 29 | All 6 Global Theme Presets, Original restore, Undo/Redo, Save/Reload & isolation verified | PASS |
 | 30 | Dashboard page edit, save & reload restoration works | PASS |
-| 31 | Zero console/page errors across all 3 pages | PASS |
+| 31 | CSS Inspector inspects simple element metadata & expandable categories | PASS |
+| 32 | CSS Inspector handles inherited styles and `::before` pseudo-element | PASS |
+| 33 | CSS Inspector inspects flexbox and grid layouts accurately | PASS |
+| 34 | CSS Inspector property search filters across categories and clears cleanly | PASS |
+| 35 | Experiments edit `font-size`, `padding`, `margin`, `color`, `border` & `box-shadow` live | PASS |
+| 36 | Invalid CSS values show error and do not overwrite valid styles | PASS |
+| 37 | Resetting an individual CSS property restores only that property | PASS |
+| 38 | `Discard All` reverts all uncommitted CSS experiments | PASS |
+| 39 | Saved CSS Inspector experiments persist across reload with Undo/Redo | PASS |
+| 40 | `Reset` restores original styling and preserves unrelated inline styles | PASS |
+| 41 | Switching between selected elements never leaks previous edits | PASS |
+| 42 | CSS Inspector never inspects its own Shadow DOM UI | PASS |
+| 43 | CSS Inspector panel remains responsive within viewport bounds | PASS |
+| 44 | Smooth modal open and close transitions complete cleanly | PASS |
+| 45 | Zero console/page errors across all 3 pages | PASS |
 
 ---
 

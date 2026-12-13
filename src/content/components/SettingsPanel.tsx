@@ -1,6 +1,8 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Eye, RotateCcw, Trash2, X } from 'lucide-react';
 import { ElementEdit, ThemePresetId } from '../../shared/types';
+import { getPanelMotionProps } from '../motionPresets';
 import { THEME_PRESETS } from '../themes';
 
 interface SettingsPanelProps {
@@ -45,6 +47,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       }
     : { right: '18px', bottom: '82px' };
 
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const motionProps = getPanelMotionProps(prefersReducedMotion);
+
   const savedLabel =
     savedAt > 0
       ? new Date(savedAt).toLocaleTimeString([], {
@@ -54,13 +59,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       : 'Not saved yet';
 
   return (
-    <div
+    <motion.div
       className="wl-panel"
       data-testid="wl-settings-panel"
       data-web-lego-ui="true"
       style={panelStyle}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
+      {...motionProps}
     >
       <div className="wl-panel-header" style={{ cursor: 'default' }}>
         <div>
@@ -197,6 +203,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           Reset Page
         </button>
       </div>
-    </div>
+    </motion.div>
   );
 };

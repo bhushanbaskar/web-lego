@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ActiveTool,
   EditingTool,
@@ -8,11 +9,16 @@ import {
   StyleOverrides,
   ThemePresetId,
 } from '../shared/types';
+import { CssInspector } from './components/CssInspector';
 import { Overlays, RectBox } from './components/Overlays';
 import { SettingsPanel } from './components/SettingsPanel';
 import { StyleEditor } from './components/StyleEditor';
 import { Toolbar } from './components/Toolbar';
-import { isEditEmpty, PageEditorEngine } from './editor';
+import {
+  applyCssPropertyToEdit,
+  isEditEmpty,
+  PageEditorEngine,
+} from './editor';
 import { EditSnapshot, HistoryManager, cloneSnapshot } from './history';
 import {
   getNextEligibleParent,
@@ -48,6 +54,16 @@ function getBox(el: HTMLElement | null): RectBox | null {
   };
 }
 
+function shallowEqualRecords(
+  a: Record<string, string | undefined>,
+  b: Record<string, string | undefined>
+): boolean {
+  const keysA = Object.keys(a).filter((k) => a[k] !== undefined && a[k] !== '');
+  const keysB = Object.keys(b).filter((k) => b[k] !== undefined && b[k] !== '');
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((k) => a[k] === b[k]);
+}
+
 export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   active,
   onClose,
@@ -57,6 +73,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 }) => {
   const pageKey = useMemo(() => getPageKey(), []);
   const historyRef = useRef(new HistoryManager(60));
+  const prefersReducedMotion = Boolean(useReducedMotion());
 
   const [elements, setElements] = useState<Record<string, ElementEdit>>(
     () => initialData?.elements ?? {}
@@ -95,8 +112,12 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     y: number;
   } | null>(null);
   const pausedMediaGuardRef = useRef<WeakSet<HTMLMediaElement>>(new WeakSet());
+  const inspectorSessionBaselineRef = useRef<
+    Record<string, { styles: StyleOverrides; customStyles?: Record<string, string> }>
+  >({});
 
   const styleOpen = activeTool === 'style';
+  const inspectorOpen = activeTool === 'inspector';
 
   // Refs to access fresh state inside native DOM listeners
   const stateRef = useRef({
@@ -151,6 +172,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       setSettingsOpen(false);
       setToolbarPos(null);
       setLiveBadge(null);
+      inspectorSessionBaselineRef.current = {};
     }
   }, [active]);
 
@@ -238,17 +260,17 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
       const existingEdit: ElementEdit = currentSnapshot.elements[key]
         ? {
-            ...currentSnapshot.elements[key],
-            layout: { ...currentSnapshot.elements[key].layout },
-            styles: { ...currentSnapshot.elements[key].styles },
-          }
+          ...currentSnapshot.elements[key],
+          layout: { ...currentSnapshot.elements[key].layout },
+          styles: { ...currentSnapshot.elements[key].styles },
+        }
         : {
-            key,
-            fingerprint,
-            hidden: false,
-            layout: {},
-            styles: {},
-          };
+          key,
+          fingerprint,
+          hidden: false,
+          layout: {},
+          styles: {},
+        };
 
       const { startRect } = editor.beginOverlayDrag(el);
       const startX = startEvt.clientX;
@@ -345,17 +367,17 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
       const existingEdit: ElementEdit = currentSnapshot.elements[key]
         ? {
-            ...currentSnapshot.elements[key],
-            layout: { ...currentSnapshot.elements[key].layout },
-            styles: { ...currentSnapshot.elements[key].styles },
-          }
+          ...currentSnapshot.elements[key],
+          layout: { ...currentSnapshot.elements[key].layout },
+          styles: { ...currentSnapshot.elements[key].styles },
+        }
         : {
-            key,
-            fingerprint,
-            hidden: false,
-            layout: {},
-            styles: {},
-          };
+          key,
+          fingerprint,
+          hidden: false,
+          layout: {},
+          styles: {},
+        };
 
       const startRect = el.getBoundingClientRect();
       const startX = startEvt.clientX;
@@ -759,13 +781,92 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       ...next.elements[key],
       styles: {},
     };
+    delete updated.customStyles;
+    if (isEditEmpty(updated)) {
+      delete next.elements[key];
+    } else {
+      next.elements[key] = updated;
+    }
+    delete inspectorSessionBaselineRef.current[key];
+    applySnapshot(next, true);
+    showToast('Element style reset');
+  }, [applySnapshot, editor, showToast]);
+
+  const handleUpdateInspectorCss = useCallback(
+    (property: string, value: string | undefined, coalesceKey?: string) => {
+      const el = stateRef.current.selectedEl;
+      if (!el) return;
+      const { key, fingerprint } = editor.getOrRegisterElement(el);
+      const next = cloneSnapshot({
+        elements: stateRef.current.elements,
+        themePreset: stateRef.current.themePreset,
+      });
+      const existing = next.elements[key] ?? {
+        key,
+        fingerprint,
+        hidden: false,
+        layout: {},
+        styles: {},
+      };
+
+      if (!(key in inspectorSessionBaselineRef.current)) {
+        inspectorSessionBaselineRef.current[key] = {
+          styles: { ...existing.styles },
+          customStyles: existing.customStyles ? { ...existing.customStyles } : undefined,
+        };
+      }
+
+      const updated = applyCssPropertyToEdit(existing, property, value);
+      if (isEditEmpty(updated)) {
+        delete next.elements[key];
+      } else {
+        next.elements[key] = updated;
+      }
+      applySnapshot(next, true, coalesceKey ? `${key}:${coalesceKey}` : undefined);
+    },
+    [applySnapshot, editor]
+  );
+
+  const handleResetInspectorCssProp = useCallback(
+    (property: string) => {
+      handleUpdateInspectorCss(property, undefined);
+      showToast(`Reset ${property}`);
+    },
+    [handleUpdateInspectorCss, showToast]
+  );
+
+  const handleDiscardAllExperiments = useCallback(() => {
+    const el = stateRef.current.selectedEl;
+    if (!el) return;
+    const key = editor.getKeyForElement(el);
+    if (!key) return;
+    const baseline = inspectorSessionBaselineRef.current[key];
+    if (!baseline) return;
+
+    const next = cloneSnapshot({
+      elements: stateRef.current.elements,
+      themePreset: stateRef.current.themePreset,
+    });
+    const existing = next.elements[key];
+    if (!existing) return;
+
+    const updated: ElementEdit = {
+      ...existing,
+      styles: { ...baseline.styles },
+    };
+    if (baseline.customStyles && Object.keys(baseline.customStyles).length > 0) {
+      updated.customStyles = { ...baseline.customStyles };
+    } else {
+      delete updated.customStyles;
+    }
+
     if (isEditEmpty(updated)) {
       delete next.elements[key];
     } else {
       next.elements[key] = updated;
     }
     applySnapshot(next, true);
-    showToast('Element style reset');
+    showToast('Experiments discarded');
   }, [applySnapshot, editor, showToast]);
 
   const handleResetSelectedElement = useCallback(() => {
@@ -835,6 +936,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       : await clearPageCustomization(pageKey);
 
     if (ok) {
+      inspectorSessionBaselineRef.current = {};
       setSavedAt(hasAnything ? customization.savedAt : 0);
       setIsDirty(false);
       showToast(hasAnything ? 'Page customizations saved' : 'Saved clean state');
@@ -847,6 +949,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     editor.resetAllTracked();
     applyThemePreset('none');
     historyRef.current.clear();
+    inspectorSessionBaselineRef.current = {};
     await clearPageCustomization(pageKey);
 
     setElements({});
@@ -875,7 +978,11 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     if (!active) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
+      const pathTarget = e.composedPath()[0];
+      const target =
+        pathTarget instanceof HTMLElement
+          ? pathTarget
+          : (e.target as HTMLElement | null);
       const inExtension = isExtensionUI(target);
 
       // Block Enter/Space activation on host elements while an editing tool is active
@@ -920,10 +1027,19 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT');
       if (inShadowInput && e.key !== 'Escape') return;
+      if (
+        inShadowInput &&
+        e.key === 'Escape' &&
+        target.getAttribute('data-wl-escape-local') === 'true' &&
+        (target.getAttribute('data-testid')?.startsWith('wl-exp-input-') ||
+          (target instanceof HTMLInputElement && target.value !== ''))
+      ) {
+        return;
+      }
 
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (stateRef.current.activeTool === 'style') {
+        if (stateRef.current.activeTool === 'style' || stateRef.current.activeTool === 'inspector') {
           setActiveTool(null);
         } else if (stateRef.current.settingsOpen) {
           setSettingsOpen(false);
@@ -970,6 +1086,10 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           clearShadowFocus();
           handleSelectTool('style');
           break;
+        case 'i':
+          clearShadowFocus();
+          handleSelectTool('inspector');
+          break;
       }
     };
 
@@ -982,63 +1102,119 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   const hiddenElements = Object.values(elements).filter((item) => item.hidden);
   const canSelectParent = Boolean(selectedEl && getNextEligibleParent(selectedEl));
 
+  const hasSessionExperiments = useMemo(() => {
+    if (!selectedKey) return false;
+    const baseline = inspectorSessionBaselineRef.current[selectedKey];
+    if (!baseline) return false;
+    return (
+      !shallowEqualRecords(
+        (selectedEdit?.styles ?? {}) as Record<string, string | undefined>,
+        (baseline.styles ?? {}) as Record<string, string | undefined>
+      ) ||
+      !shallowEqualRecords(
+        selectedEdit?.customStyles ?? {},
+        baseline.customStyles ?? {}
+      )
+    );
+  }, [selectedKey, selectedEdit]);
+
   void loadPageCustomization;
 
   return (
     <div className="wl-root" data-web-lego-ui="true">
       {active && (
-        <>
-          <Overlays
-            hoveredEl={hoveredEl}
-            hoveredRect={hoveredRect}
+        <Overlays
+          hoveredEl={hoveredEl}
+          hoveredRect={hoveredRect}
+          selectedEl={selectedEl}
+          selectedRect={selectedRect}
+          canSelectParent={canSelectParent}
+          onSelectParent={handleSelectParent}
+          activeTool={activeTool}
+          onStartResize={handleStartResize}
+          liveBadge={liveBadge}
+        />
+      )}
+
+      <AnimatePresence>
+        {active && styleOpen && (
+          <StyleEditor
+            key="wl-style-editor"
             selectedEl={selectedEl}
             selectedRect={selectedRect}
+            styles={selectedEdit?.styles ?? {}}
+            toolbarPos={toolbarPos}
+            onUpdateStyle={handleUpdateStyle}
+            onResetStyle={handleResetStyle}
+            onResetElement={handleResetSelectedElement}
+            onClose={() => setActiveTool(null)}
+          />
+        )}
+
+        {active && inspectorOpen && (
+          <CssInspector
+            key="wl-css-inspector"
+            selectedEl={selectedEl}
+            selectedRect={selectedRect}
+            edit={selectedEdit}
+            editor={editor}
+            toolbarPos={toolbarPos}
             canSelectParent={canSelectParent}
             onSelectParent={handleSelectParent}
-            activeTool={activeTool}
-            onStartResize={handleStartResize}
-            liveBadge={liveBadge}
+            hasSessionExperiments={hasSessionExperiments}
+            isDirty={isDirty}
+            hasSavedData={savedAt > 0}
+            onUpdateCssProperty={handleUpdateInspectorCss}
+            onResetCssProperty={handleResetInspectorCssProp}
+            onDiscardAllExperiments={handleDiscardAllExperiments}
+            onResetElementCss={handleResetStyle}
+            onSave={() => void handleSave()}
+            onClose={() => setActiveTool(null)}
           />
+        )}
 
-          {styleOpen && (
-            <StyleEditor
-              selectedEl={selectedEl}
-              selectedRect={selectedRect}
-              styles={selectedEdit?.styles ?? {}}
-              toolbarPos={toolbarPos}
-              onUpdateStyle={handleUpdateStyle}
-              onResetStyle={handleResetStyle}
-              onResetElement={handleResetSelectedElement}
-              onClose={() => setActiveTool(null)}
-            />
-          )}
+        {active && settingsOpen && (
+          <SettingsPanel
+            key="wl-settings-panel"
+            pageKey={pageKey}
+            editedCount={Object.keys(elements).length}
+            hiddenElements={hiddenElements}
+            themePreset={themePreset}
+            hasSelection={Boolean(selectedEl)}
+            savedAt={savedAt}
+            unresolvedCount={unresolvedCount}
+            toolbarPos={toolbarPos}
+            onRestoreElement={handleRestoreHiddenElement}
+            onRestoreAllHidden={handleRestoreAllHidden}
+            onSelectTheme={handleSelectTheme}
+            onResetSelected={handleResetSelectedElement}
+            onResetPage={() => void handleResetPage()}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
 
-          {settingsOpen && (
-            <SettingsPanel
-              pageKey={pageKey}
-              editedCount={Object.keys(elements).length}
-              hiddenElements={hiddenElements}
-              themePreset={themePreset}
-              hasSelection={Boolean(selectedEl)}
-              savedAt={savedAt}
-              unresolvedCount={unresolvedCount}
-              toolbarPos={toolbarPos}
-              onRestoreElement={handleRestoreHiddenElement}
-              onRestoreAllHidden={handleRestoreAllHidden}
-              onSelectTheme={handleSelectTheme}
-              onResetSelected={handleResetSelectedElement}
-              onResetPage={() => void handleResetPage()}
-              onClose={() => setSettingsOpen(false)}
-            />
-          )}
-
-          {toast && (
-            <div className="wl-toast" data-testid="wl-toast">
-              {toast}
-            </div>
-          )}
-        </>
-      )}
+        {active && toast && (
+          <motion.div
+            key="wl-toast"
+            className="wl-toast"
+            data-testid="wl-toast"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.96 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] },
+            }}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0, transition: { duration: 0.06 } }
+                : { opacity: 0, y: -6, scale: 0.97, transition: { duration: 0.12 } }
+            }
+          >
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <Toolbar
         visible={active}

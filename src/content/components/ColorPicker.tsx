@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { getPopoverMotionProps } from '../motionPresets';
 
 interface ColorPickerProps {
   label: string;
@@ -87,6 +89,8 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const svRef = useRef<HTMLDivElement>(null);
   const hueRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const popoverMotion = getPopoverMotionProps(prefersReducedMotion);
 
   const effectiveHex = normalizeHex(value || fallbackHex) ?? '#000000';
   const hsv = useMemo(() => hexToHsv(effectiveHex), [effectiveHex]);
@@ -230,13 +234,15 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
         />
       </div>
 
-      {open && (
-        <div
-          className="wl-cp-popover"
-          data-testid={`${testId}-popover`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-        >
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            className="wl-cp-popover"
+            data-testid={`${testId}-popover`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            {...popoverMotion}
+          >
           <div
             ref={svRef}
             className="wl-cp-sv"
@@ -301,8 +307,9 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
               Reset
             </button>
           </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

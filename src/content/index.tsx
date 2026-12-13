@@ -1,6 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import interVariableWoff2 from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline';
+import geistSansWoff2 from 'geist/fonts/geist-sans/Geist-Variable.woff2?inline';
+import geistMonoWoff2 from 'geist/fonts/geist-mono/GeistMono-Variable.woff2?inline';
+import geistPixelWoff2 from 'geist/fonts/geist-pixel/GeistPixel-Square.woff2?inline';
 import { ExtensionMessage, PageCustomization } from '../shared/types';
 import { PageEditorEngine } from './editor';
 import { loadPageCustomization, getPageKey } from './storage';
@@ -45,23 +47,30 @@ class WebLegoHost {
     );
   }
 
-  private ensureInterFont(): void {
+  private ensureGeistFonts(): void {
     if (window.__WEB_LEGO_FONT_LOADED__) return;
     window.__WEB_LEGO_FONT_LOADED__ = true;
-    try {
-      const face = new FontFace(
-        'Inter Variable',
-        `url(${interVariableWoff2}) format("woff2-variations")`,
-        {
-          weight: '100 900',
-          style: 'normal',
-          display: 'swap',
-        }
-      );
-      document.fonts.add(face);
-      void face.load().catch(() => {});
-    } catch {
-      // Fallback gracefully if FontFace registration is restricted
+    const faces: Array<{ family: string; src: string; weight: string }> = [
+      { family: 'Geist', src: geistSansWoff2, weight: '100 900' },
+      { family: 'Geist Mono', src: geistMonoWoff2, weight: '100 900' },
+      { family: 'Geist Pixel', src: geistPixelWoff2, weight: '500' },
+    ];
+    for (const def of faces) {
+      try {
+        const face = new FontFace(
+          def.family,
+          `url(${def.src}) format("woff2")`,
+          {
+            weight: def.weight,
+            style: 'normal',
+            display: 'swap',
+          }
+        );
+        document.fonts.add(face);
+        void face.load().catch(() => {});
+      } catch {
+        // Fallback gracefully if FontFace registration is restricted
+      }
     }
   }
 
@@ -102,7 +111,7 @@ class WebLegoHost {
   }
 
   private ensureShadowMount(): void {
-    this.ensureInterFont();
+    this.ensureGeistFonts();
     if (this.rootHost && this.rootHost.isConnected && this.reactRoot) return;
 
     const host = document.createElement('div');
@@ -112,7 +121,11 @@ class WebLegoHost {
       'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
 
     const shadow = host.attachShadow({ mode: 'open' });
-    const fontCss = `@font-face { font-family: 'Inter Variable'; src: url(${interVariableWoff2}) format('woff2-variations'); font-weight: 100 900; font-style: normal; font-display: swap; }\n`;
+    const fontCss = [
+      `@font-face { font-family: 'Geist'; src: url(${geistSansWoff2}) format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }`,
+      `@font-face { font-family: 'Geist Mono'; src: url(${geistMonoWoff2}) format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }`,
+      `@font-face { font-family: 'Geist Pixel'; src: url(${geistPixelWoff2}) format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }`,
+    ].join('\n') + '\n';
     const styleEl = document.createElement('style');
     styleEl.textContent = fontCss + stylesCss;
     shadow.appendChild(styleEl);

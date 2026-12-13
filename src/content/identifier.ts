@@ -134,10 +134,27 @@ function looksGenerated(value: string): boolean {
   return false;
 }
 
-function getCleanClasses(el: HTMLElement): string[] {
+export function getCleanClasses(el: HTMLElement): string[] {
   return Array.from(el.classList).filter(
     (cls) => cls.length > 0 && cls.length < 40 && !looksGenerated(cls)
   );
+}
+
+export function getReadableDomPath(el: HTMLElement, maxDepth = 4): string {
+  const segments: string[] = [];
+  let curr: HTMLElement | null = el;
+  while (curr && curr.tagName.toLowerCase() !== 'html' && segments.length < maxDepth) {
+    const tag = curr.tagName.toLowerCase();
+    const id = curr.id && !looksGenerated(curr.id) ? `#${curr.id}` : '';
+    const classes = getCleanClasses(curr)
+      .slice(0, 2)
+      .map((c) => `.${c}`)
+      .join('');
+    segments.unshift(`${tag}${id}${classes}`);
+    if (tag === 'body') break;
+    curr = curr.parentElement;
+  }
+  return segments.join(' > ');
 }
 
 function getTextSnippet(el: HTMLElement, maxLen = 60): string {

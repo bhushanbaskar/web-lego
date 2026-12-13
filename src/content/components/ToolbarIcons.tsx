@@ -60,6 +60,21 @@ export const StyleIcon: React.FC<IconProps> = ({ size = 18 }) => (
   </svg>
 );
 
+export const InspectorIcon: React.FC<IconProps> = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M5.5 3.5C4.12 3.5 3 4.62 3 6V15.5C3 16.88 4.12 18 5.5 18H10.15C9.68 17.34 9.35 16.57 9.21 15.75H5.5C5.36 15.75 5.25 15.64 5.25 15.5V7.75H18.75V10.05C19.57 10.22 20.34 10.56 21 11.03V6C21 4.62 19.88 3.5 18.5 3.5H5.5ZM7.25 10.4L9.15 11.75L7.25 13.1V10.4ZM10.4 13.5H13.35V12.05H10.4V13.5Z"
+      fill="currentColor"
+    />
+    <path
+      d="M15.2 11.6C13.21 11.6 11.6 13.21 11.6 15.2C11.6 17.19 13.21 18.8 15.2 18.8C15.96 18.8 16.67 18.56 17.25 18.16L19.65 20.56C20.04 20.95 20.67 20.95 21.06 20.56C21.45 20.17 21.45 19.54 21.06 19.15L18.66 16.75C19.06 16.17 19.3 15.46 19.3 14.7C19.3 12.71 17.69 11.1 15.7 11.1L15.2 11.6ZM13.55 15.2C13.55 14.29 14.29 13.55 15.2 13.55C16.11 13.55 16.85 14.29 16.85 15.2C16.85 16.11 16.11 16.85 15.2 16.85C14.29 16.85 13.55 16.11 13.55 15.2Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
 export const UndoIcon: React.FC<IconProps> = ({ size = 18 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path

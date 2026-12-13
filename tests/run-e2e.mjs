@@ -130,7 +130,7 @@ async function main() {
     record('Initial state has no active editing tool and leaves page normal', true);
 
     // ISSUE 2 CHECK 2: Activate and deactivate EVERY tool by clicking twice
-    for (const toolId of ['select', 'move', 'resize', 'hide', 'style']) {
+    for (const toolId of ['select', 'move', 'resize', 'hide', 'style', 'inspector']) {
       const btn = page.locator(`[data-testid="wl-btn-${toolId}"]`);
       await btn.click();
       assert.equal(await btn.getAttribute('aria-pressed'), 'true', `${toolId} should activate`);
@@ -147,7 +147,7 @@ async function main() {
         'Zero tools active after toggle off'
       );
     }
-    record('Every tool (select, move, resize, hide, style) toggles on/off cleanly', true);
+    record('Every tool (select, move, resize, hide, style, inspector) toggles on/off cleanly', true);
 
     // Switching directly between tools & Keyboard Shortcut Active-State synchronization
     await page.locator('[data-testid="wl-btn-select"]').click();
@@ -165,6 +165,7 @@ async function main() {
       ['3', 'resize'],
       ['h', 'hide'],
       ['s', 'style'],
+      ['i', 'inspector'],
       ['1', 'select'],
     ]) {
       await page.keyboard.press(key);
@@ -211,17 +212,19 @@ async function main() {
 
     const fontInfo = await toolbar.evaluate(async (el) => {
       await document.fonts.ready;
-      const loadedFaces = Array.from(document.fonts)
-        .filter((f) => f.family.includes('Inter Variable'))
-        .map((f) => f.status);
+      const loadedFamilies = Array.from(document.fonts)
+        .filter((f) => f.status === 'loaded')
+        .map((f) => f.family);
       return {
         fontFamily: getComputedStyle(el).fontFamily,
-        loadedFaces,
+        loadedFamilies,
       };
     });
-    assert(fontInfo.fontFamily.includes('Inter Variable'), `Expected Inter Variable, got ${fontInfo.fontFamily}`);
-    assert(fontInfo.loadedFaces.includes('loaded'), `Inter Variable font should be loaded: ${JSON.stringify(fontInfo)}`);
-    record('Hover-reveal Move ear, macOS uplift animation, dimensions & Inter Variable verified', true);
+    assert(fontInfo.fontFamily.includes('Geist'), `Expected Geist Sans, got ${fontInfo.fontFamily}`);
+    assert(fontInfo.loadedFamilies.some((f) => f.replace(/['"]/g, '') === 'Geist'), `Geist Sans should be loaded: ${JSON.stringify(fontInfo)}`);
+    assert(fontInfo.loadedFamilies.some((f) => f.includes('Geist Mono')), `Geist Mono should be loaded: ${JSON.stringify(fontInfo)}`);
+    assert(fontInfo.loadedFamilies.some((f) => f.includes('Geist Pixel')), `Geist Pixel should be loaded: ${JSON.stringify(fontInfo)}`);
+    record('Hover-reveal Move ear, macOS uplift animation, dimensions & Geist Font System verified', true);
 
     // Verify Shadow DOM CSS isolation against aggressive host button CSS
     const selectBtnBg = await page.locator('[data-testid="wl-btn-select"]').evaluate((el) => {
@@ -405,7 +408,16 @@ async function main() {
     const popover = page.locator('[data-testid="wl-style-bg-popover"]');
     await popover.waitFor({ state: 'visible' });
     const popoverBg = await popover.evaluate((el) => getComputedStyle(el).backgroundColor);
-    assert.equal(popoverBg, 'rgb(30, 30, 30)', `Expected Notion dark popover, got ${popoverBg}`);
+    assert.equal(popoverBg, 'rgb(24, 24, 24)', `Expected sleek dark popover, got ${popoverBg}`);
+
+    const styleTypography = await page.locator('[data-testid="wl-style-panel"]').evaluate((el) => ({
+      panelBg: getComputedStyle(el).backgroundColor,
+      titleFont: getComputedStyle(el.querySelector('.wl-panel-title')).fontFamily,
+      hexFont: getComputedStyle(el.querySelector('.wl-cp-hex-input')).fontFamily,
+    }));
+    assert.equal(styleTypography.panelBg, 'rgb(20, 20, 20)');
+    assert(styleTypography.titleFont.includes('Geist Pixel'), `Expected Geist Pixel title, got ${styleTypography.titleFont}`);
+    assert(styleTypography.hexFont.includes('Geist Mono'), `Expected Geist Mono hex input, got ${styleTypography.hexFont}`);
 
     await page.locator('[data-testid="wl-style-bg-preset-3b82f6"]').click();
     assert.equal(await card.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(59, 130, 246)');
@@ -444,7 +456,7 @@ async function main() {
     const menuBg = await page
       .locator('[data-testid="wl-style-font-weight-menu"]')
       .evaluate((el) => getComputedStyle(el).backgroundColor);
-    assert.equal(menuBg, 'rgb(30, 30, 30)');
+    assert.equal(menuBg, 'rgb(24, 24, 24)');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await page.locator('[data-testid="wl-style-font-weight-menu"]').waitFor({ state: 'hidden' });
@@ -744,6 +756,313 @@ async function main() {
       'rgb(220, 252, 231)'
     );
     record('Dashboard page edit, save & reload restoration works', true);
+
+    // =========================================================================
+    // TEST SUITE 4: CSS Inspector & Live CSS Playground (All 15 Criteria)
+    // =========================================================================
+    await page.goto(articleUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(350);
+    await activateWebLego(sw, articleUrl);
+    await toolbar.waitFor({ state: 'visible' });
+
+    // 1. Activate CSS Inspector tool & inspect a simple HTML element
+    await page.locator('[data-testid="wl-btn-inspector"]').click();
+    await page.locator('[data-testid="wl-inspector-panel"]').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-inspector-empty"]').waitFor({ state: 'visible' });
+
+    await page.locator('#feature-card').click({ position: { x: 10, y: 10 } });
+    assert.equal(await page.locator('[data-testid="wl-inspector-tag"]').innerText(), '<div>');
+    assert.equal(await page.locator('[data-testid="wl-inspector-id"]').innerText(), '#feature-card');
+    assert.equal(await page.locator('[data-testid="wl-inspector-classes"]').innerText(), '.hero-card');
+    const domPathText = await page.locator('[data-testid="wl-inspector-dom-path"]').innerText();
+    assert(domPathText.includes('#feature-card'), `Expected readable DOM path, got ${domPathText}`);
+
+    for (const catSlug of [
+      'layout',
+      'flexbox-grid',
+      'spacing',
+      'typography',
+      'colors',
+      'borders',
+      'effects',
+      'other',
+    ]) {
+      await page.locator(`[data-testid="wl-inspector-cat-${catSlug}"]`).waitFor({ state: 'visible' });
+    }
+    // Category expand/collapse toggle check
+    const bordersHeader = page.locator('[data-testid="wl-inspector-cat-borders"]');
+    assert.equal(await bordersHeader.getAttribute('aria-expanded'), 'true');
+    await bordersHeader.click();
+    assert.equal(await bordersHeader.getAttribute('aria-expanded'), 'false');
+    await bordersHeader.click();
+    assert.equal(await bordersHeader.getAttribute('aria-expanded'), 'true');
+    record('CSS Inspector inspects simple element metadata & expandable categories', true);
+
+    // 2. Inspect nested element with inherited styles + pseudo-element ::before
+    await page.locator('#nested-child').click({ position: { x: 8, y: 6 } });
+    await page.locator('[data-testid="wl-comp-inherited-color"]').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-comp-inherited-font-family"]').waitFor({ state: 'visible' });
+
+    await page.locator('#card-badge').click({ position: { x: 6, y: 6 } });
+    await page.locator('[data-testid="wl-inspector-pseudo-before"]').click();
+    const beforeContent = await page.locator('[data-testid="wl-comp-val-content"]').innerText();
+    assert(beforeContent.includes('★'), `Expected ::before content, got ${beforeContent}`);
+    await page.locator('[data-testid="wl-inspector-pseudo-element"]').click();
+    record('CSS Inspector handles inherited styles and ::before pseudo-element', true);
+
+    // 3. Inspect flexbox and grid layouts
+    await page.locator('#main-article').click({ position: { x: 10, y: 10 } });
+    await page.locator('[data-testid="wl-inspector-parent"]').click();
+    assert.equal(await page.locator('[data-testid="wl-comp-val-display"]').innerText(), 'grid');
+    const gridCols = await page.locator('[data-testid="wl-comp-val-grid-template-columns"]').innerText();
+    assert(gridCols.includes('px'), `Expected resolved grid-template-columns, got ${gridCols}`);
+
+    await page.locator('#sample-video').click({ position: { x: 10, y: 10 } });
+    await page.locator('[data-testid="wl-inspector-parent"]').click();
+    assert.equal(await page.locator('[data-testid="wl-comp-val-display"]').innerText(), 'flex');
+    assert.equal(await page.locator('[data-testid="wl-comp-val-gap"]').innerText(), '16px');
+    record('CSS Inspector inspects flexbox and grid layouts accurately', true);
+
+    // 4. Search for CSS properties (including properties inside Other) & real keyboard typing inside Shadow DOM input
+    await page.locator('#feature-card').click({ position: { x: 10, y: 10 } });
+    const searchInput = page.locator('[data-testid="wl-inspector-search"]');
+    await searchInput.click();
+    await searchInput.pressSequentially('box-shadow');
+    assert.equal(await page.locator('[data-testid="wl-btn-inspector"]').getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-testid="wl-comp-row-box-shadow"]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('[data-testid="wl-comp-row-font-size"]').count(), 0);
+    await searchInput.fill('user-select');
+    await page.locator('[data-testid="wl-comp-row-user-select"]').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-inspector-search-clear"]').click();
+    await page.locator('[data-testid="wl-comp-row-font-size"]').waitFor({ state: 'visible' });
+    record('CSS Inspector property search filters across categories and clears cleanly', true);
+
+    // Quick-edit pencil from Computed tab switches to Experiments and opens inline editor
+    await page.locator('[data-testid="wl-comp-edit-letter-spacing"]').click();
+    await page.locator('[data-testid="wl-exp-input-letter-spacing"]').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-exp-input-letter-spacing"]').press('Escape');
+
+    // 5 & 6. Edit font-size, padding, margin, color, border, box-shadow & custom property adder in Experiments mode
+    await page.locator('[data-testid="wl-inspector-tab-experiments"]').click();
+    const editExpProp = async (prop, nextVal) => {
+      await page.locator(`[data-testid="wl-exp-val-${prop}"]`).click();
+      const input = page.locator(`[data-testid="wl-exp-input-${prop}"]`);
+      await input.fill(nextVal);
+      await input.press('Enter');
+    };
+
+    await editExpProp('font-size', '26px');
+    await editExpProp('padding', '28px 32px');
+    await editExpProp('margin', '24px 0px');
+    await editExpProp('color', '#b91c1c');
+    await editExpProp('border', '3px dashed #3b82f6');
+    await editExpProp('box-shadow', '0 12px 30px rgba(0, 0, 0, 0.25)');
+
+    // Also test custom CSS property adder
+    await page.locator('[data-testid="wl-inspector-add-name"]').fill('outline-offset');
+    await page.locator('[data-testid="wl-inspector-add-value"]').fill('4px');
+    await page.locator('[data-testid="wl-inspector-add-btn"]').click();
+    assert.equal(await card.evaluate((el) => getComputedStyle(el).outlineOffset), '4px');
+
+    const liveEditedStyles = await card.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        fontSize: cs.fontSize,
+        paddingTop: cs.paddingTop,
+        paddingLeft: cs.paddingLeft,
+        marginTop: cs.marginTop,
+        color: cs.color,
+        borderTopWidth: cs.borderTopWidth,
+        borderTopStyle: cs.borderTopStyle,
+        borderTopColor: cs.borderTopColor,
+        boxShadow: cs.boxShadow,
+      };
+    });
+    assert.deepEqual(
+      {
+        fontSize: liveEditedStyles.fontSize,
+        paddingTop: liveEditedStyles.paddingTop,
+        paddingLeft: liveEditedStyles.paddingLeft,
+        marginTop: liveEditedStyles.marginTop,
+        color: liveEditedStyles.color,
+        borderTopWidth: liveEditedStyles.borderTopWidth,
+        borderTopStyle: liveEditedStyles.borderTopStyle,
+        borderTopColor: liveEditedStyles.borderTopColor,
+      },
+      {
+        fontSize: '26px',
+        paddingTop: '28px',
+        paddingLeft: '32px',
+        marginTop: '24px',
+        color: 'rgb(185, 28, 28)',
+        borderTopWidth: '3px',
+        borderTopStyle: 'dashed',
+        borderTopColor: 'rgb(59, 130, 246)',
+      }
+    );
+    assert.notEqual(liveEditedStyles.boxShadow, 'none');
+    assert.equal(
+      await page.locator('[data-testid="wl-exp-row-font-size"]').getAttribute('data-modified'),
+      'true'
+    );
+    await page.locator('[data-testid="wl-exp-orig-font-size"]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('[data-testid="wl-inspector-mod-count"]').innerText(), '7');
+    record('Experiments edit font-size, padding, margin, color, border & box-shadow live', true);
+
+    // 7. Invalid CSS values must not silently replace valid styles
+    await page.locator('[data-testid="wl-exp-val-font-size"]').click();
+    const fontInput = page.locator('[data-testid="wl-exp-input-font-size"]');
+    await fontInput.fill('not-a-size');
+    await fontInput.press('Enter');
+    await page.locator('[data-testid="wl-inspector-error"]').waitFor({ state: 'visible' });
+    assert.equal(await card.evaluate((el) => getComputedStyle(el).fontSize), '26px');
+    await fontInput.press('Escape');
+    record('Invalid CSS values show error and do not overwrite valid styles', true);
+
+    // 8. Reset individual property
+    await page.locator('[data-testid="wl-exp-reset-color"]').click();
+    assert.equal(await card.evaluate((el) => getComputedStyle(el).color), 'rgb(31, 41, 55)');
+    assert.equal(
+      await page.locator('[data-testid="wl-exp-row-color"]').getAttribute('data-modified'),
+      'false'
+    );
+    assert.equal(await page.locator('[data-testid="wl-inspector-mod-count"]').innerText(), '6');
+    record('Resetting an individual CSS property restores only that property', true);
+
+    // 9. Discard All experiments restores original state
+    await page.locator('[data-testid="wl-inspector-discard"]').click();
+    const afterDiscard = await card.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        fontSize: cs.fontSize,
+        paddingTop: cs.paddingTop,
+        borderTopStyle: cs.borderTopStyle,
+        boxShadow: cs.boxShadow,
+      };
+    });
+    assert.deepEqual(afterDiscard, {
+      fontSize: '16px',
+      paddingTop: '18px',
+      borderTopStyle: 'solid',
+      boxShadow: 'none',
+    });
+    assert.equal(await page.locator('[data-testid="wl-inspector-mod-count"]').count(), 0);
+    record('Discard All reverts all uncommitted CSS experiments', true);
+
+    // 10 & 11. Undo/Redo + Save & Refresh persistence
+    await editExpProp('font-size', '24px');
+    await editExpProp('padding', '30px');
+    await editExpProp('color', '#0f766e');
+    await editExpProp('border', '2px solid #0f766e');
+    await editExpProp('box-shadow', '0 8px 20px rgba(0, 0, 0, 0.2)');
+
+    await page.locator('[data-testid="wl-btn-undo"]').click();
+    assert.equal(await card.evaluate((el) => getComputedStyle(el).boxShadow), 'none');
+    await page.locator('[data-testid="wl-btn-redo"]').click();
+    assert.notEqual(await card.evaluate((el) => getComputedStyle(el).boxShadow), 'none');
+
+    await page.locator('[data-testid="wl-inspector-save"]').click();
+    await page.locator('[data-testid="wl-saved-dot"]').waitFor({ state: 'visible' });
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(450);
+
+    const afterReloadCard = await card.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        fontSize: cs.fontSize,
+        paddingTop: cs.paddingTop,
+        color: cs.color,
+        borderTopWidth: cs.borderTopWidth,
+        boxShadow: cs.boxShadow,
+      };
+    });
+    assert.equal(afterReloadCard.fontSize, '24px');
+    assert.equal(afterReloadCard.paddingTop, '30px');
+    assert.equal(afterReloadCard.color, 'rgb(15, 118, 110)');
+    assert.equal(afterReloadCard.borderTopWidth, '2px');
+    assert.notEqual(afterReloadCard.boxShadow, 'none');
+    record('Saved CSS Inspector experiments persist across reload with Undo/Redo', true);
+
+    // 12. Reset restores original styling & preserves unrelated inline styles
+    await activateWebLego(sw, articleUrl);
+    await toolbar.waitFor({ state: 'visible' });
+    await page.keyboard.press('i');
+    await page.locator('[data-testid="wl-inspector-panel"]').waitFor({ state: 'visible' });
+
+    // Preserve unrelated inline styles on #sample-video
+    await page.locator('#sample-video').click({ position: { x: 10, y: 10 } });
+    await page.locator('[data-testid="wl-inspector-tab-experiments"]').click();
+    await editExpProp('opacity', '0.5');
+    assert.equal(await page.locator('#sample-video').evaluate((el) => getComputedStyle(el).opacity), '0.5');
+    await page.locator('[data-testid="wl-inspector-reset"]').click();
+    const videoInlineAfterReset = await page.locator('#sample-video').evaluate((el) => ({
+      opacity: getComputedStyle(el).opacity,
+      borderRadius: el.style.borderRadius,
+      cursor: el.style.cursor,
+    }));
+    assert.deepEqual(videoInlineAfterReset, {
+      opacity: '1',
+      borderRadius: '8px',
+      cursor: 'pointer',
+    });
+
+    // Reset saved #feature-card styles back to original
+    await page.locator('#feature-card').click({ position: { x: 10, y: 10 } });
+    assert.equal(await page.locator('[data-testid="wl-inspector-mod-count"]').innerText(), '5');
+    assert.equal(await page.locator('[data-testid="wl-exp-orig-padding"]').innerText(), '18px');
+    await page.locator('[data-testid="wl-inspector-reset"]').click();
+    assert.equal(await card.evaluate((el) => getComputedStyle(el).paddingTop), '18px');
+    assert.equal(await card.evaluate((el) => getComputedStyle(el).boxShadow), 'none');
+    await page.locator('[data-testid="wl-inspector-save"]').click();
+    record('Reset restores original styling and preserves unrelated inline styles', true);
+
+    // 13. Switch between elements without leaking previous edits
+    await page.locator('#article-intro').click({ position: { x: 10, y: 10 } });
+    await editExpProp('color', '#dc2626');
+    assert.equal(await page.locator('[data-testid="wl-inspector-mod-count"]').innerText(), '1');
+    await page.locator('#article-body').click({ position: { x: 10, y: 10 } });
+    assert.equal(await page.locator('[data-testid="wl-inspector-mod-count"]').count(), 0);
+    assert.equal(
+      await page.locator('#article-body').evaluate((el) => getComputedStyle(el).color),
+      'rgb(31, 41, 55)'
+    );
+    await page.locator('#article-intro').click({ position: { x: 10, y: 10 } });
+    assert.equal(await page.locator('[data-testid="wl-inspector-mod-count"]').innerText(), '1');
+    await page.locator('[data-testid="wl-inspector-discard"]').click();
+    record('Switching between selected elements never leaks previous edits', true);
+
+    // 14. Inspector does not inspect its own Shadow DOM UI
+    const panelBox = await page.locator('[data-testid="wl-inspector-panel"]').boundingBox();
+    assert(panelBox);
+    await page.mouse.move(panelBox.x + 24, panelBox.y + 18);
+    await page.waitForTimeout(80);
+    assert.equal(await page.locator('[data-testid="wl-hover-box"]').count(), 0);
+    await page.locator('[data-testid="wl-inspector-panel"] .wl-panel-header').click({
+      position: { x: 24, y: 14 },
+    });
+    assert.equal(await page.locator('[data-testid="wl-inspector-id"]').innerText(), '#article-intro');
+    record('CSS Inspector never inspects its own Shadow DOM UI', true);
+
+    // 15. Responsive viewport bounds check
+    await page.setViewportSize({ width: 820, height: 640 });
+    await page.waitForTimeout(150);
+    const resizedBox = await page.locator('[data-testid="wl-inspector-panel"]').boundingBox();
+    assert(resizedBox);
+    assert(
+      resizedBox.x >= 0 &&
+        resizedBox.y >= 0 &&
+        resizedBox.x + resizedBox.width <= 820 &&
+        resizedBox.y + resizedBox.height <= 640,
+      `Inspector panel overflowed responsive viewport: ${JSON.stringify(resizedBox)}`
+    );
+    await page.setViewportSize({ width: 1280, height: 900 });
+    record('CSS Inspector panel remains responsive within viewport bounds', true);
+
+    // Smooth modal close verification (AnimatePresence exit completes cleanly)
+    await page.locator('[data-testid="wl-inspector-close"]').click();
+    await page.locator('[data-testid="wl-inspector-panel"]').waitFor({ state: 'hidden', timeout: 3000 });
+    record('Smooth modal open and close transitions complete cleanly', true);
 
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);

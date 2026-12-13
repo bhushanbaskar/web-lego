@@ -13,6 +13,7 @@ import {
   CloseIcon,
   GripDotsIcon,
   HideIcon,
+  InspectorIcon,
   MoveIcon,
   RedoIcon,
   ResizeIcon,
@@ -350,6 +351,20 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onClick={() => onSelectTool('style')}
           >
             <StyleIcon size={18} />
+          </ToolButton>
+
+          <ToolButton
+            id="inspector"
+            label="CSS Inspector"
+            shortcut="I"
+            active={activeTool === 'inspector'}
+            tooltipBelow={tooltipBelow}
+            mouseX={mouseX}
+            reducedMotion={prefersReducedMotion}
+            onMouseEnterExtra={() => setRightZoneHovered(false)}
+            onClick={() => onSelectTool('inspector')}
+          >
+            <InspectorIcon size={18} />
           </ToolButton>
 
           <div className="wl-sep" />

@@ -12,40 +12,25 @@ import {
 
 const PORTAL_LAYER_ID = 'web-lego-portal-layer';
 
-const MANAGED_CSS_PROPERTIES = [
-  'display',
-  'position',
-  'top',
-  'left',
-  'right',
-  'bottom',
-  'z-index',
-  'pointer-events',
-  'translate',
-  'width',
-  'height',
-  'min-width',
-  'min-height',
-  'max-width',
-  'max-height',
-  'box-sizing',
-  'color',
-  'background-color',
-  'border-color',
-  'font-family',
-  'font-size',
-  'font-weight',
-  'line-height',
-  'letter-spacing',
-  'text-align',
-  'border-radius',
-  'border-width',
-  'border-style',
-  'opacity',
-  'box-shadow',
-  'padding',
-  'margin',
-] as const;
+export const STYLE_OVERRIDE_MAP: ReadonlyArray<[keyof StyleOverrides, string]> = [
+  ['color', 'color'],
+  ['backgroundColor', 'background-color'],
+  ['borderColor', 'border-color'],
+  ['fontSize', 'font-size'],
+  ['fontWeight', 'font-weight'],
+  ['textAlign', 'text-align'],
+  ['borderRadius', 'border-radius'],
+  ['borderWidth', 'border-width'],
+  ['borderStyle', 'border-style'],
+  ['opacity', 'opacity'],
+  ['boxShadow', 'box-shadow'],
+  ['padding', 'padding'],
+  ['margin', 'margin'],
+];
+
+export const CSS_PROP_TO_STYLE_KEY: ReadonlyMap<string, keyof StyleOverrides> = new Map(
+  STYLE_OVERRIDE_MAP.map(([tsKey, cssProp]) => [cssProp, tsKey])
+);
 
 const SKIP_DESCENDANT_TAGS = new Set([
   'script',
@@ -96,7 +81,9 @@ interface InlinePropBackup {
 
 interface ElementBaseline {
   hadStyleAttr: boolean;
-  props: Record<string, InlinePropBackup>;
+  originalInlineProps: Record<string, InlinePropBackup>;
+  touchedProps: Set<string>;
+  originalComputedProps: Record<string, string>;
   computedDisplay: string;
   computedPosition: string;
   inheritedFontFamily: string;
@@ -145,9 +132,11 @@ export class PageEditorEngine {
 
   ensureBaseline(el: HTMLElement): void {
     if (this.baselines.has(el)) return;
-    const props: Record<string, InlinePropBackup> = {};
-    for (const prop of MANAGED_CSS_PROPERTIES) {
-      props[prop] = {
+    const originalInlineProps: Record<string, InlinePropBackup> = {};
+    for (let i = 0; i < el.style.length; i++) {
+      const prop = el.style.item(i);
+      if (!prop) continue;
+      originalInlineProps[prop] = {
         value: el.style.getPropertyValue(prop),
         priority: el.style.getPropertyPriority(prop),
       };
@@ -155,13 +144,58 @@ export class PageEditorEngine {
     const cs = window.getComputedStyle(el);
     this.baselines.set(el, {
       hadStyleAttr: el.hasAttribute('style'),
-      props,
+      originalInlineProps,
+      touchedProps: new Set<string>(),
+      originalComputedProps: {},
       computedDisplay: cs.display,
       computedPosition: cs.position,
       inheritedFontFamily: cs.fontFamily,
       inheritedColor: cs.color,
       inheritedLineHeight: cs.lineHeight,
     });
+  }
+
+  private setManagedProp(
+    el: HTMLElement,
+    baseline: ElementBaseline,
+    prop: string,
+    value: string,
+    priority = 'important'
+  ): void {
+    baseline.touchedProps.add(prop);
+    el.style.setProperty(prop, value, priority);
+  }
+
+  readComputedProperty(el: HTMLElement, cssProp: string): string {
+    const cs = window.getComputedStyle(el);
+    const direct = cs.getPropertyValue(cssProp).trim();
+    if (direct) return direct;
+    if (cssProp === 'padding') {
+      const vals = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft];
+      if (vals.every(Boolean)) return formatBoxShorthand(vals);
+    }
+    if (cssProp === 'margin') {
+      const vals = [cs.marginTop, cs.marginRight, cs.marginBottom, cs.marginLeft];
+      if (vals.every(Boolean)) return formatBoxShorthand(vals);
+    }
+    if (cssProp === 'border') {
+      const top = cs.getPropertyValue('border-top').trim();
+      const right = cs.getPropertyValue('border-right').trim();
+      const bottom = cs.getPropertyValue('border-bottom').trim();
+      const left = cs.getPropertyValue('border-left').trim();
+      if (top && top === right && top === bottom && top === left) return top;
+      const parts = [top, right, bottom, left].filter(Boolean);
+      return parts.length > 0 ? top || parts[0] : '0px none rgb(0, 0, 0)';
+    }
+    return '';
+  }
+
+  getOriginalComputedValue(el: HTMLElement, cssProp: string): string {
+    const baseline = this.baselines.get(el);
+    if (baseline && cssProp in baseline.originalComputedProps) {
+      return baseline.originalComputedProps[cssProp];
+    }
+    return this.readComputedProperty(el, cssProp);
   }
 
   getOrRegisterElement(el: HTMLElement): { key: string; fingerprint: ElementFingerprint } {
@@ -379,25 +413,25 @@ export class PageEditorEngine {
 
     // Preserve inherited typography while floating outside parent
     if (!el.style.getPropertyValue('font-family')) {
-      el.style.setProperty('font-family', baseline.inheritedFontFamily, 'important');
+      this.setManagedProp(el, baseline, 'font-family', baseline.inheritedFontFamily, 'important');
     }
     if (!el.style.getPropertyValue('color')) {
-      el.style.setProperty('color', baseline.inheritedColor, 'important');
+      this.setManagedProp(el, baseline, 'color', baseline.inheritedColor, 'important');
     }
     if (!el.style.getPropertyValue('line-height')) {
-      el.style.setProperty('line-height', baseline.inheritedLineHeight, 'important');
+      this.setManagedProp(el, baseline, 'line-height', baseline.inheritedLineHeight, 'important');
     }
 
-    el.style.setProperty('position', 'fixed', 'important');
-    el.style.setProperty('left', `${Math.round(startRect.left)}px`, 'important');
-    el.style.setProperty('top', `${Math.round(startRect.top)}px`, 'important');
-    el.style.setProperty('width', `${Math.round(startRect.width)}px`, 'important');
-    el.style.setProperty('height', `${Math.round(startRect.height)}px`, 'important');
-    el.style.setProperty('margin', '0px', 'important');
-    el.style.setProperty('translate', 'none', 'important');
-    el.style.setProperty('box-sizing', 'border-box', 'important');
-    el.style.setProperty('z-index', '2147483640', 'important');
-    el.style.setProperty('pointer-events', 'auto', 'important');
+    this.setManagedProp(el, baseline, 'position', 'fixed', 'important');
+    this.setManagedProp(el, baseline, 'left', `${Math.round(startRect.left)}px`, 'important');
+    this.setManagedProp(el, baseline, 'top', `${Math.round(startRect.top)}px`, 'important');
+    this.setManagedProp(el, baseline, 'width', `${Math.round(startRect.width)}px`, 'important');
+    this.setManagedProp(el, baseline, 'height', `${Math.round(startRect.height)}px`, 'important');
+    this.setManagedProp(el, baseline, 'margin', '0px', 'important');
+    this.setManagedProp(el, baseline, 'translate', 'none', 'important');
+    this.setManagedProp(el, baseline, 'box-sizing', 'border-box', 'important');
+    this.setManagedProp(el, baseline, 'z-index', '2147483640', 'important');
+    this.setManagedProp(el, baseline, 'pointer-events', 'auto', 'important');
 
     return {
       startRect,
@@ -430,7 +464,7 @@ export class PageEditorEngine {
       if (!desc.isConnected) continue;
       const descBaseline = this.baselines.get(desc);
       if (!descBaseline) continue;
-      const saved = descBaseline.props['font-size'];
+      const saved = descBaseline.originalInlineProps['font-size'];
       if (saved && saved.value) {
         desc.style.setProperty('font-size', saved.value, saved.priority);
       } else {
@@ -475,7 +509,8 @@ export class PageEditorEngine {
       if (!hasDirectText && !isTextEl) continue;
 
       this.ensureBaseline(node);
-      node.style.setProperty('font-size', fontSize, 'important');
+      const descBaseline = this.baselines.get(node)!;
+      this.setManagedProp(node, descBaseline, 'font-size', fontSize, 'important');
       touched.add(node);
     }
 
@@ -490,18 +525,26 @@ export class PageEditorEngine {
 
     const baseline = this.baselines.get(el);
     if (!baseline) return;
+    this.restorePropsOnly(el, baseline);
+  }
 
-    for (const prop of MANAGED_CSS_PROPERTIES) {
-      const saved = baseline.props[prop];
-      if (saved && saved.value) {
-        el.style.setProperty(prop, saved.value, saved.priority);
-      } else {
-        el.style.removeProperty(prop);
+  private captureOriginalComputedProps(
+    el: HTMLElement,
+    baseline: ElementBaseline,
+    edit: ElementEdit
+  ): void {
+    for (const [tsKey, cssProp] of STYLE_OVERRIDE_MAP) {
+      const val = edit.styles[tsKey];
+      if (val !== undefined && val !== '' && !(cssProp in baseline.originalComputedProps)) {
+        baseline.originalComputedProps[cssProp] = this.readComputedProperty(el, cssProp);
       }
     }
-
-    if (!baseline.hadStyleAttr && el.getAttribute('style')?.trim() === '') {
-      el.removeAttribute('style');
+    if (edit.customStyles) {
+      for (const [cssProp, val] of Object.entries(edit.customStyles)) {
+        if (val !== undefined && val !== '' && !(cssProp in baseline.originalComputedProps)) {
+          baseline.originalComputedProps[cssProp] = this.readComputedProperty(el, cssProp);
+        }
+      }
     }
   }
 
@@ -526,6 +569,7 @@ export class PageEditorEngine {
     if (shouldPromote) {
       const record = this.promoteToPortal(el);
       this.restorePropsOnly(el, baseline);
+      this.captureOriginalComputedProps(el, baseline, edit);
       this.activePromoted.set(el, edit);
 
       const flowRect = record.placeholder.getBoundingClientRect();
@@ -533,49 +577,54 @@ export class PageEditorEngine {
       const targetH = height ?? record.baseHeight;
 
       // Preserve inherited parent typography when promoted outside parent
-      if (!edit.styles.color && !el.style.getPropertyValue('color')) {
-        el.style.setProperty('color', baseline.inheritedColor, 'important');
+      if (!edit.styles.color && !edit.customStyles?.color && !el.style.getPropertyValue('color')) {
+        this.setManagedProp(el, baseline, 'color', baseline.inheritedColor, 'important');
       }
-      if (!el.style.getPropertyValue('font-family')) {
-        el.style.setProperty('font-family', baseline.inheritedFontFamily, 'important');
+      if (!edit.customStyles?.['font-family'] && !el.style.getPropertyValue('font-family')) {
+        this.setManagedProp(el, baseline, 'font-family', baseline.inheritedFontFamily, 'important');
       }
-      if (!el.style.getPropertyValue('line-height')) {
-        el.style.setProperty('line-height', baseline.inheritedLineHeight, 'important');
+      if (!edit.customStyles?.['line-height'] && !el.style.getPropertyValue('line-height')) {
+        this.setManagedProp(el, baseline, 'line-height', baseline.inheritedLineHeight, 'important');
       }
 
       if (record.isFixed) {
-        el.style.setProperty('position', 'fixed', 'important');
-        el.style.setProperty('left', `${Math.round(flowRect.left + translateX)}px`, 'important');
-        el.style.setProperty('top', `${Math.round(flowRect.top + translateY)}px`, 'important');
+        this.setManagedProp(el, baseline, 'position', 'fixed', 'important');
+        this.setManagedProp(el, baseline, 'left', `${Math.round(flowRect.left + translateX)}px`, 'important');
+        this.setManagedProp(el, baseline, 'top', `${Math.round(flowRect.top + translateY)}px`, 'important');
       } else {
-        el.style.setProperty('position', 'absolute', 'important');
-        el.style.setProperty(
+        this.setManagedProp(el, baseline, 'position', 'absolute', 'important');
+        this.setManagedProp(
+          el,
+          baseline,
           'left',
           `${Math.round(flowRect.left + window.scrollX + translateX)}px`,
           'important'
         );
-        el.style.setProperty(
+        this.setManagedProp(
+          el,
+          baseline,
           'top',
           `${Math.round(flowRect.top + window.scrollY + translateY)}px`,
           'important'
         );
       }
 
-      el.style.setProperty('margin', '0px', 'important');
-      el.style.setProperty('translate', 'none', 'important');
-      el.style.setProperty('box-sizing', 'border-box', 'important');
-      el.style.setProperty('width', `${Math.round(targetW)}px`, 'important');
-      el.style.setProperty('height', `${Math.round(targetH)}px`, 'important');
-      el.style.setProperty('max-width', 'none', 'important');
-      el.style.setProperty('max-height', 'none', 'important');
-      el.style.setProperty('z-index', '2147483640', 'important');
-      el.style.setProperty('pointer-events', 'auto', 'important');
+      this.setManagedProp(el, baseline, 'margin', '0px', 'important');
+      this.setManagedProp(el, baseline, 'translate', 'none', 'important');
+      this.setManagedProp(el, baseline, 'box-sizing', 'border-box', 'important');
+      this.setManagedProp(el, baseline, 'width', `${Math.round(targetW)}px`, 'important');
+      this.setManagedProp(el, baseline, 'height', `${Math.round(targetH)}px`, 'important');
+      this.setManagedProp(el, baseline, 'max-width', 'none', 'important');
+      this.setManagedProp(el, baseline, 'max-height', 'none', 'important');
+      this.setManagedProp(el, baseline, 'z-index', '2147483640', 'important');
+      this.setManagedProp(el, baseline, 'pointer-events', 'auto', 'important');
     } else {
       this.demoteFromPortal(el);
       this.restorePropsOnly(el, baseline);
+      this.captureOriginalComputedProps(el, baseline, edit);
 
       if (edit.hidden) {
-        el.style.setProperty('display', 'none', 'important');
+        this.setManagedProp(el, baseline, 'display', 'none', 'important');
       }
 
       const hasDimensions = width !== undefined || height !== undefined;
@@ -585,11 +634,13 @@ export class PageEditorEngine {
         (hasTranslation || hasDimensions) &&
         baseline.computedDisplay === 'inline'
       ) {
-        el.style.setProperty('display', 'inline-block', 'important');
+        this.setManagedProp(el, baseline, 'display', 'inline-block', 'important');
       }
 
       if (hasTranslation) {
-        el.style.setProperty(
+        this.setManagedProp(
+          el,
+          baseline,
           'translate',
           `${Math.round(translateX)}px ${Math.round(translateY)}px`,
           'important'
@@ -597,41 +648,34 @@ export class PageEditorEngine {
       }
 
       if (hasDimensions) {
-        el.style.setProperty('box-sizing', 'border-box', 'important');
+        this.setManagedProp(el, baseline, 'box-sizing', 'border-box', 'important');
         if (width !== undefined && Number.isFinite(width) && width >= 20) {
-          el.style.setProperty('width', `${Math.round(width)}px`, 'important');
-          el.style.setProperty('max-width', 'none', 'important');
+          this.setManagedProp(el, baseline, 'width', `${Math.round(width)}px`, 'important');
+          this.setManagedProp(el, baseline, 'max-width', 'none', 'important');
         }
         if (height !== undefined && Number.isFinite(height) && height >= 20) {
-          el.style.setProperty('height', `${Math.round(height)}px`, 'important');
-          el.style.setProperty('max-height', 'none', 'important');
+          this.setManagedProp(el, baseline, 'height', `${Math.round(height)}px`, 'important');
+          this.setManagedProp(el, baseline, 'max-height', 'none', 'important');
         }
       }
     }
 
     const s = edit.styles;
-    const styleMap: Array<[keyof StyleOverrides, string]> = [
-      ['color', 'color'],
-      ['backgroundColor', 'background-color'],
-      ['borderColor', 'border-color'],
-      ['fontSize', 'font-size'],
-      ['fontWeight', 'font-weight'],
-      ['textAlign', 'text-align'],
-      ['borderRadius', 'border-radius'],
-      ['borderWidth', 'border-width'],
-      ['borderStyle', 'border-style'],
-      ['opacity', 'opacity'],
-      ['boxShadow', 'box-shadow'],
-      ['padding', 'padding'],
-      ['margin', 'margin'],
-    ];
-
-    for (const [tsKey, cssProp] of styleMap) {
+    for (const [tsKey, cssProp] of STYLE_OVERRIDE_MAP) {
       const val = s[tsKey];
       if (val !== undefined && val !== '') {
         // Keep portal margin pinned at 0 if promoted so left/top remain exact
         if (shouldPromote && cssProp === 'margin') continue;
-        el.style.setProperty(cssProp, val, 'important');
+        this.setManagedProp(el, baseline, cssProp, val, 'important');
+      }
+    }
+
+    if (edit.customStyles) {
+      for (const [cssProp, val] of Object.entries(edit.customStyles)) {
+        if (val !== undefined && val !== '') {
+          if (shouldPromote && cssProp === 'margin') continue;
+          this.setManagedProp(el, baseline, cssProp, val, 'important');
+        }
       }
     }
 
@@ -645,22 +689,30 @@ export class PageEditorEngine {
     if (
       (s.borderWidth || s.borderColor) &&
       !s.borderStyle &&
+      !edit.customStyles?.border &&
+      !edit.customStyles?.['border-style'] &&
       window.getComputedStyle(el).borderStyle === 'none'
     ) {
-      el.style.setProperty('border-style', 'solid', 'important');
+      this.setManagedProp(el, baseline, 'border-style', 'solid', 'important');
     }
   }
 
   private restorePropsOnly(el: HTMLElement, baseline: ElementBaseline): void {
     this.clearPropagatedFontSize(el);
-    for (const prop of MANAGED_CSS_PROPERTIES) {
-      const saved = baseline.props[prop];
-      if (saved && saved.value) {
+    for (const prop of baseline.touchedProps) {
+      el.style.removeProperty(prop);
+    }
+    baseline.touchedProps.clear();
+
+    for (const [prop, saved] of Object.entries(baseline.originalInlineProps)) {
+      if (
+        el.style.getPropertyValue(prop) !== saved.value ||
+        el.style.getPropertyPriority(prop) !== saved.priority
+      ) {
         el.style.setProperty(prop, saved.value, saved.priority);
-      } else {
-        el.style.removeProperty(prop);
       }
     }
+
     if (!baseline.hadStyleAttr && el.getAttribute('style')?.trim() === '') {
       el.removeAttribute('style');
     }
@@ -749,6 +801,70 @@ function getDomDepth(el: HTMLElement): number {
   return depth;
 }
 
+function formatBoxShorthand(vals: string[]): string {
+  const [t, r, b, l] = vals;
+  if (t === r && r === b && b === l) return t;
+  if (t === b && r === l) return `${t} ${r}`;
+  if (r === l) return `${t} ${r} ${b}`;
+  return `${t} ${r} ${b} ${l}`;
+}
+
+export function getActiveStyleOverridesMap(edit?: ElementEdit): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!edit) return result;
+  for (const [tsKey, cssProp] of STYLE_OVERRIDE_MAP) {
+    const val = edit.styles[tsKey];
+    if (val !== undefined && val !== '') {
+      result[cssProp] = val;
+    }
+  }
+  if (edit.customStyles) {
+    for (const [cssProp, val] of Object.entries(edit.customStyles)) {
+      if (val !== undefined && val !== '') {
+        result[cssProp] = val;
+      }
+    }
+  }
+  return result;
+}
+
+export function applyCssPropertyToEdit(
+  edit: ElementEdit,
+  rawProperty: string,
+  value: string | undefined
+): ElementEdit {
+  const cssProp = rawProperty.trim().toLowerCase();
+  const nextStyles: StyleOverrides = { ...edit.styles };
+  const nextCustomStyles: Record<string, string> = { ...(edit.customStyles ?? {}) };
+
+  const mappedKey = CSS_PROP_TO_STYLE_KEY.get(cssProp);
+  if (mappedKey) {
+    if (value === undefined || value === '') {
+      delete nextStyles[mappedKey];
+    } else {
+      nextStyles[mappedKey] = value;
+    }
+    delete nextCustomStyles[cssProp];
+  } else {
+    if (value === undefined || value === '') {
+      delete nextCustomStyles[cssProp];
+    } else {
+      nextCustomStyles[cssProp] = value;
+    }
+  }
+
+  const nextEdit: ElementEdit = {
+    ...edit,
+    styles: nextStyles,
+  };
+  if (Object.keys(nextCustomStyles).length > 0) {
+    nextEdit.customStyles = nextCustomStyles;
+  } else {
+    delete nextEdit.customStyles;
+  }
+  return nextEdit;
+}
+
 export function isEditEmpty(edit: ElementEdit): boolean {
   if (edit.hidden) return false;
   const l: LayoutOverrides = edit.layout;
@@ -760,7 +876,12 @@ export function isEditEmpty(edit: ElementEdit): boolean {
   ) {
     return false;
   }
-  return Object.values(edit.styles).every((v) => v === undefined || v === '');
+  const hasStyles = Object.values(edit.styles).some((v) => v !== undefined && v !== '');
+  if (hasStyles) return false;
+  const hasCustom =
+    edit.customStyles !== undefined &&
+    Object.values(edit.customStyles).some((v) => v !== undefined && v !== '');
+  return !hasCustom;
 }
 
 export function readComputedStyleDefaults(el: HTMLElement): {

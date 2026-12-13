@@ -1,4 +1,4 @@
-export type EditingTool = 'select' | 'move' | 'resize' | 'hide' | 'style';
+export type EditingTool = 'select' | 'move' | 'resize' | 'hide' | 'style' | 'inspector';
 export type ActiveTool = EditingTool | null;
 export type ToolId = ActiveTool;
 
@@ -51,6 +51,7 @@ export interface ElementEdit {
   hidden: boolean;
   layout: LayoutOverrides;
   styles: StyleOverrides;
+  customStyles?: Record<string, string>;
 }
 
 export interface PageCustomization {

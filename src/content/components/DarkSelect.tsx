@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, ChevronDown } from 'lucide-react';
+import { getPopoverMotionProps } from '../motionPresets';
 
 export interface DarkSelectOption {
   label: string;
@@ -128,7 +129,7 @@ export const DarkSelect: React.FC<DarkSelectProps> = ({
     }
   };
 
-  const duration = prefersReducedMotion ? 0.05 : 0.14;
+  const popoverMotion = getPopoverMotionProps(prefersReducedMotion, openUpward);
 
   return (
     <div ref={wrapRef} className="wl-dd-wrap" onKeyDown={handleKeyDown}>
@@ -160,27 +161,7 @@ export const DarkSelect: React.FC<DarkSelectProps> = ({
             aria-label={ariaLabel}
             data-testid={`${testId}-menu`}
             className={`wl-dd-menu${openUpward ? ' upward' : ''}`}
-            initial={
-              prefersReducedMotion
-                ? { opacity: 0 }
-                : { opacity: 0, y: openUpward ? 4 : -4, scale: 0.98 }
-            }
-            animate={{
-              opacity: 1,
-              y: 0,
-              scale: 1,
-              transition: { duration, ease: [0.16, 1, 0.3, 1] },
-            }}
-            exit={
-              prefersReducedMotion
-                ? { opacity: 0, transition: { duration: 0.05 } }
-                : {
-                    opacity: 0,
-                    y: openUpward ? 3 : -3,
-                    scale: 0.98,
-                    transition: { duration: 0.1, ease: [0.4, 0, 1, 1] },
-                  }
-            }
+            {...popoverMotion}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
           >
