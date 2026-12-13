@@ -41,14 +41,22 @@ function startFixtureServer() {
 }
 
 async function activateWebLego(sw, pageUrl) {
-  await sw.evaluate(async (targetUrl) => {
-    const tabs = await chrome.tabs.query({});
-    const tab = tabs.find((t) => t.url && t.url.startsWith(targetUrl)) || tabs[0];
-    if (!tab || tab.id === undefined) {
-      throw new Error('Could not find target tab for ' + targetUrl);
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      await sw.evaluate(async (targetUrl) => {
+        const tabs = await chrome.tabs.query({});
+        const tab = tabs.find((t) => t.url && t.url.startsWith(targetUrl)) || tabs[0];
+        if (!tab || tab.id === undefined) {
+          throw new Error('Could not find target tab for ' + targetUrl);
+        }
+        await chrome.tabs.sendMessage(tab.id, { type: 'WEB_LEGO_TOGGLE' });
+      }, pageUrl);
+      return;
+    } catch (err) {
+      if (attempt === 9) throw err;
+      await new Promise((r) => setTimeout(r, 150));
     }
-    await chrome.tabs.sendMessage(tab.id, { type: 'WEB_LEGO_TOGGLE' });
-  }, pageUrl);
+  }
 }
 
 const results = [];
@@ -172,14 +180,34 @@ async function main() {
     await page.locator('[data-testid="wl-btn-select"]').click(); // toggle off
     record('Switching directly between tools (mouse & keyboard) highlights only active tool', true);
 
-    // Verify toolbar utility grouping (Move Toolbar near Close), size, and Inter Variable font
-    const settingsBox = await page.locator('[data-testid="wl-btn-settings"]').boundingBox();
-    const utilGripBox = await page.locator('[data-testid="wl-toolbar-grip"]').boundingBox();
+    // Verify hover-reveal Move Toolbar ear from behind Close (X), distinguished dark bg, size & Inter Variable font
+    const earLocator = page.locator('[data-testid="wl-toolbar-grip"]');
+    const earHiddenInitially = await earLocator.evaluate((el) => !el.classList.contains('revealed'));
+    assert.equal(earHiddenInitially, true, 'Move Toolbar ear should stay tucked behind Close until hovered');
+
+    await page.locator('[data-testid="wl-btn-close"]').hover();
+    await page.waitForTimeout(240);
+    const earRevealed = await earLocator.evaluate((el) => ({
+      revealed: el.classList.contains('revealed'),
+      bg: getComputedStyle(el).backgroundColor,
+    }));
+    assert.equal(earRevealed.revealed, true, 'Hovering Settings/Close should reveal Move Toolbar ear');
+    assert.equal(earRevealed.bg, 'rgb(10, 10, 11)', 'Move ear should have distinguished darker black background');
+
     const closeBox = await page.locator('[data-testid="wl-btn-close"]').boundingBox();
+    const utilGripBox = await earLocator.boundingBox();
     const barSize = await toolbar.boundingBox();
-    assert(settingsBox && utilGripBox && closeBox && barSize);
-    assert(utilGripBox.x > settingsBox.x && utilGripBox.x < closeBox.x, 'Move Toolbar grip must sit near Close at end of toolbar');
+    assert(utilGripBox && closeBox && barSize);
+    assert(utilGripBox.x + utilGripBox.width > closeBox.x + closeBox.width, 'Move Toolbar ear must emerge from behind the right Close side');
     assert(barSize.height >= 46, `Expected slightly larger toolbar height >= 46px, got ${barSize.height}`);
+
+    // Verify macOS Dock hover uplift transform on hovered tool button
+    await page.locator('[data-testid="wl-btn-select"]').hover();
+    await page.waitForTimeout(220);
+    const visualTransform = await page
+      .locator('[data-testid="wl-btn-select"] .wl-tool-visual')
+      .evaluate((el) => getComputedStyle(el).transform);
+    assert.notEqual(visualTransform, 'none', 'Hovered tool should smoothly uplift via transform');
 
     const fontInfo = await toolbar.evaluate(async (el) => {
       await document.fonts.ready;
@@ -193,7 +221,7 @@ async function main() {
     });
     assert(fontInfo.fontFamily.includes('Inter Variable'), `Expected Inter Variable, got ${fontInfo.fontFamily}`);
     assert(fontInfo.loadedFaces.includes('loaded'), `Inter Variable font should be loaded: ${JSON.stringify(fontInfo)}`);
-    record('Toolbar utility ordering, upgraded dimensions, and Inter Variable font verified', true);
+    record('Hover-reveal Move ear, macOS uplift animation, dimensions & Inter Variable verified', true);
 
     // Verify Shadow DOM CSS isolation against aggressive host button CSS
     const selectBtnBg = await page.locator('[data-testid="wl-btn-select"]').evaluate((el) => {
@@ -204,11 +232,13 @@ async function main() {
     assert.notEqual(selectBtnBg.radius, '0px');
     record('Shadow DOM isolates toolbar from host CSS', true);
 
-    // Toolbar dragging
+    // Toolbar dragging via hover-revealed Move Toolbar ear
     const barBefore = await toolbar.boundingBox();
-    const gripBox = await page.locator('[data-testid="wl-toolbar-grip"]').boundingBox();
+    await page.locator('[data-testid="wl-btn-close"]').hover();
+    await page.waitForTimeout(220);
+    const gripBox = await earLocator.boundingBox();
     assert(barBefore && gripBox);
-    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+    await page.mouse.move(gripBox.x + gripBox.width - 8, gripBox.y + gripBox.height / 2);
     await page.mouse.down();
     await page.mouse.move(gripBox.x + 120, gripBox.y - 80, { steps: 6 });
     await page.mouse.up();
@@ -280,24 +310,85 @@ async function main() {
     assert.equal(topHitId, 'clipped-box', `Expected clipped-box above surrounding content, got ${topHitId}`);
     record('Move outside overflow:hidden parent avoids clipping, stays above content & preserves flow', true);
 
-    // Resize #feature-card
+    // SELECT vs RESIZE DISTINCT BEHAVIOR
     await page.locator('[data-testid="wl-btn-select"]').click();
     await page.locator('#feature-card').click({ position: { x: 10, y: 10 } });
-    await page.locator('[data-testid="wl-btn-resize"]').click();
-    const seHandle = page.locator('[data-testid="wl-resize-se"]');
-    await seHandle.waitFor({ state: 'visible' });
-    const handleBox = await seHandle.boundingBox();
-    const beforeResizeBox = await card.boundingBox();
-    assert(handleBox && beforeResizeBox);
-    await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(handleBox.x + 60, handleBox.y + 45, { steps: 6 });
-    await page.mouse.up();
-    const afterResizeBox = await card.boundingBox();
-    assert(afterResizeBox && afterResizeBox.width > beforeResizeBox.width + 40);
-    record('Resize element via handle works', true);
+    await page.locator('[data-testid="wl-select-box"]').waitFor({ state: 'visible' });
 
-    // ISSUE 3 CHECK: Dark-themed custom color picker
+    // Select must NEVER display resize handles
+    assert.equal(
+      await page.locator('[data-testid^="wl-resize-"]').count(),
+      0,
+      'Select tool must not display resize handles'
+    );
+
+    // Dragging element body in Select mode must NOT move or resize it
+    const cardBeforeSelectDrag = await card.boundingBox();
+    assert(cardBeforeSelectDrag);
+    await page.mouse.move(cardBeforeSelectDrag.x + 120, cardBeforeSelectDrag.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(cardBeforeSelectDrag.x + 200, cardBeforeSelectDrag.y + 90, { steps: 6 });
+    await page.mouse.up();
+    const cardAfterSelectDrag = await card.boundingBox();
+    assert.deepEqual(cardAfterSelectDrag, cardBeforeSelectDrag, 'Select tool drag must not move/resize');
+    record('Select highlights/selects without resize handles or dragging movement', true);
+
+    // Switch to Resize -> all 8 handles appear
+    await page.locator('[data-testid="wl-btn-resize"]').click();
+    for (const dir of ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) {
+      await page.locator(`[data-testid="wl-resize-${dir}"]`).waitFor({ state: 'visible' });
+    }
+    assert.equal(await page.locator('[data-testid^="wl-resize-"]').count(), 8);
+
+    // Dragging element body in Resize mode must NOT move it
+    const cardBeforeResizeBodyDrag = await card.boundingBox();
+    assert(cardBeforeResizeBodyDrag);
+    await page.mouse.move(cardBeforeResizeBodyDrag.x + 140, cardBeforeResizeBodyDrag.y + 45);
+    await page.mouse.down();
+    await page.mouse.move(cardBeforeResizeBodyDrag.x + 210, cardBeforeResizeBodyDrag.y + 95, { steps: 5 });
+    await page.mouse.up();
+    assert.deepEqual(await card.boundingBox(), cardBeforeResizeBodyDrag, 'Body drag in Resize mode must not move element');
+
+    // Horizontal handle (e) changes width ONLY
+    const eHandleBox = await page.locator('[data-testid="wl-resize-e"]').boundingBox();
+    assert(eHandleBox);
+    await page.mouse.move(eHandleBox.x + eHandleBox.width / 2, eHandleBox.y + eHandleBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(eHandleBox.x + 40, eHandleBox.y + 20, { steps: 5 });
+    await page.mouse.up();
+    const afterHorizResize = await card.boundingBox();
+    assert(afterHorizResize && afterHorizResize.width > cardBeforeResizeBodyDrag.width + 25);
+    assert(Math.abs(afterHorizResize.height - cardBeforeResizeBodyDrag.height) <= 2, 'Horizontal handle should change width only');
+
+    // Vertical handle (s) changes height ONLY
+    const sHandleBox = await page.locator('[data-testid="wl-resize-s"]').boundingBox();
+    assert(sHandleBox);
+    await page.mouse.move(sHandleBox.x + sHandleBox.width / 2, sHandleBox.y + sHandleBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sHandleBox.x + 20, sHandleBox.y + 35, { steps: 5 });
+    await page.mouse.up();
+    const afterVertResize = await card.boundingBox();
+    assert(afterVertResize && afterVertResize.height > afterHorizResize.height + 20);
+    assert(Math.abs(afterVertResize.width - afterHorizResize.width) <= 2, 'Vertical handle should change height only');
+
+    // Corner handle (se) changes BOTH width and height
+    const seHandleBox = await page.locator('[data-testid="wl-resize-se"]').boundingBox();
+    assert(seHandleBox);
+    await page.mouse.move(seHandleBox.x + seHandleBox.width / 2, seHandleBox.y + seHandleBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(seHandleBox.x + 30, seHandleBox.y + 25, { steps: 5 });
+    await page.mouse.up();
+    const afterCornerResize = await card.boundingBox();
+    assert(afterCornerResize && afterCornerResize.width > afterVertResize.width + 15 && afterCornerResize.height > afterVertResize.height + 12);
+
+    // Switching back to Select hides resize handles immediately
+    await page.locator('[data-testid="wl-btn-select"]').click();
+    assert.equal(await page.locator('[data-testid^="wl-resize-"]').count(), 0);
+    await page.locator('[data-testid="wl-btn-resize"]').click();
+    assert.equal(await page.locator('[data-testid^="wl-resize-"]').count(), 8);
+    record('Resize displays 8 handles, supports H/V/corner directions, ignores body drag, and toggles cleanly', true);
+
+    // STYLE EDITOR: Custom dark color picker, 5 editable numeric inputs, and smooth DarkSelect dropdowns
     await page.locator('[data-testid="wl-btn-style"]').click();
     await page.locator('[data-testid="wl-style-panel"]').waitFor({ state: 'visible' });
 
@@ -306,33 +397,64 @@ async function main() {
       .count();
     assert.equal(nativeColorInputs, 0, 'Should not use browser-default input[type=color]');
 
+    // Confirm only Opacity keeps a slider; the 5 numeric controls are direct numeric inputs
+    assert.equal(await page.locator('[data-testid="wl-style-panel"] [role="slider"]').count(), 1);
+    await page.locator('[data-testid="wl-slider-opacity"]').waitFor({ state: 'visible' });
+
     await page.locator('[data-testid="wl-style-bg-swatch"]').click();
     const popover = page.locator('[data-testid="wl-style-bg-popover"]');
     await popover.waitFor({ state: 'visible' });
     const popoverBg = await popover.evaluate((el) => getComputedStyle(el).backgroundColor);
     assert.equal(popoverBg, 'rgb(30, 30, 30)', `Expected Notion dark popover, got ${popoverBg}`);
 
-    // Test preset swatch & SV canvas inside custom color picker, plus manual HEX input
     await page.locator('[data-testid="wl-style-bg-preset-3b82f6"]').click();
-    assert.equal(
-      await card.evaluate((el) => getComputedStyle(el).backgroundColor),
-      'rgb(59, 130, 246)'
-    );
+    assert.equal(await card.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(59, 130, 246)');
     await page.locator('[data-testid="wl-style-bg"]').fill('#1e293b');
     await page.locator('[data-testid="wl-style-color"]').fill('#f8fafc');
-    await page.locator('[data-testid="wl-style-radius"]').fill('24');
-    await page.locator('[data-testid="wl-style-shadow"]').selectOption('0 18px 40px rgba(0, 0, 0, 0.28)');
 
-    // Test upgraded Radix RangeSlider thumb interaction (keyboard ArrowRight increases radius 24 -> 25px)
-    const radiusSliderThumb = page.locator('[data-testid="wl-slider-radius"] [role="slider"]');
-    await radiusSliderThumb.focus();
-    await page.keyboard.press('ArrowRight');
-    assert.equal(
-      await card.evaluate((el) => getComputedStyle(el).borderRadius),
-      '25px',
-      'Upgraded Radix RangeSlider should update element borderRadius live'
-    );
-    record('Custom dark color picker, upgraded Radix RangeSlider & style controls work', true);
+    // Direct numeric inputs for Radius, Border Width, Padding, Margin
+    await page.locator('[data-testid="wl-style-radius"]').fill('24');
+    await page.locator('[data-testid="wl-style-border-width"]').fill('3');
+    await page.locator('[data-testid="wl-style-padding"]').fill('22');
+    await page.locator('[data-testid="wl-style-margin"]').fill('14');
+    const numericStyles = await card.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        radius: cs.borderRadius,
+        borderWidth: cs.borderTopWidth,
+        padding: cs.paddingTop,
+        margin: cs.marginTop,
+      };
+    });
+    assert.deepEqual(numericStyles, {
+      radius: '24px',
+      borderWidth: '3px',
+      padding: '22px',
+      margin: '14px',
+    });
+
+    // Smooth DarkSelect dropdowns (click + keyboard navigation + outside dismissal)
+    const weightTrigger = page.locator('[data-testid="wl-style-font-weight"]');
+    await weightTrigger.click();
+    await page.locator('[data-testid="wl-style-font-weight-menu"]').waitFor({ state: 'visible' });
+    const menuBg = await page
+      .locator('[data-testid="wl-style-font-weight-menu"]')
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.equal(menuBg, 'rgb(30, 30, 30)');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-testid="wl-style-font-weight-menu"]').waitFor({ state: 'hidden' });
+
+    await page.locator('[data-testid="wl-style-border-style"]').click();
+    await page.locator('[data-testid="wl-style-border-style-option-dashed"]').click();
+    assert.equal(await card.evaluate((el) => getComputedStyle(el).borderStyle), 'dashed');
+
+    await page.locator('[data-testid="wl-style-shadow"]').click();
+    await page
+      .locator('[data-testid="wl-style-shadow-menu"] button', { hasText: 'Elevated' })
+      .click();
+    assert.notEqual(await card.evaluate((el) => getComputedStyle(el).boxShadow), 'none');
+    record('Numeric unit inputs, custom DarkSelect dropdowns & color picker work cleanly', true);
 
     // ISSUE 4 CHECK: Font size on parent card updates nested h2, p, span, button + Undo/Redo + Reset
     const readNestedSizes = () =>
@@ -527,25 +649,79 @@ async function main() {
     record('Links, video playback, checkboxes, buttons & forms work normally when inactive', true);
 
     // =========================================================================
-    // TEST SUITE 2 & 3: E-Commerce & Dashboard Pages
+    // TEST SUITE 2: E-Commerce — All Global Theme Presets, Undo/Redo & Persistence
     // =========================================================================
     await activateWebLego(sw, `${baseUrl}/ecommerce.html`);
     await toolbar.waitFor({ state: 'visible' });
-    await page.locator('[data-testid="wl-btn-settings"]').click();
-    await page.locator('[data-testid="wl-theme-minimal-dark"]').click();
-    assert.equal(
-      await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
-      'rgb(13, 15, 18)'
-    );
-    await page.locator('[data-testid="wl-btn-save"]').click();
 
+    // Customize #product-2 individually to verify user customizations survive theme application
+    await page.locator('[data-testid="wl-btn-select"]').click();
+    await page.locator('#product-2').click({ position: { x: 8, y: 8 } });
+    await page.locator('[data-testid="wl-btn-style"]').click();
+    await page.locator('[data-testid="wl-style-bg"]').fill('#fce7f3');
+
+    await page.locator('[data-testid="wl-btn-settings"]').click();
+    await page.locator('[data-testid="wl-settings-panel"]').waitFor({ state: 'visible' });
+
+    const expectedThemes = [
+      { id: 'minimal-light', bodyBg: 'rgb(248, 250, 252)', cardBg: 'rgb(255, 255, 255)', border: 'rgb(203, 213, 225)' },
+      { id: 'minimal-dark', bodyBg: 'rgb(13, 15, 18)', cardBg: 'rgb(22, 25, 32)', border: 'rgb(45, 53, 68)' },
+      { id: 'high-contrast', bodyBg: 'rgb(0, 0, 0)', cardBg: 'rgb(13, 13, 13)', border: 'rgb(250, 204, 21)' },
+      { id: 'soft-neutral', bodyBg: 'rgb(244, 239, 230)', cardBg: 'rgb(251, 248, 243)', border: 'rgb(214, 203, 184)' },
+      { id: 'vibrant', bodyBg: 'rgb(19, 17, 41)', cardBg: 'rgb(31, 28, 61)', border: 'rgb(76, 68, 144)' },
+      { id: 'retro', bodyBg: 'rgb(253, 246, 227)', cardBg: 'rgb(245, 237, 214)', border: 'rgb(207, 197, 174)' },
+    ];
+
+    for (const preset of expectedThemes) {
+      await page.locator(`[data-testid="wl-theme-${preset.id}"]`).click();
+      // Clicking same preset twice must not duplicate style tag
+      await page.locator(`[data-testid="wl-theme-${preset.id}"]`).click();
+      const themeState = await page.evaluate(() => ({
+        styleCount: document.querySelectorAll('#web-lego-theme-style').length,
+        bodyBg: getComputedStyle(document.body).backgroundColor,
+        cardBg: getComputedStyle(document.getElementById('product-1')).backgroundColor,
+        cardBorder: getComputedStyle(document.getElementById('product-1')).borderTopColor,
+        customCardBg: getComputedStyle(document.getElementById('product-2')).backgroundColor,
+      }));
+      assert.equal(themeState.styleCount, 1, 'Should maintain exactly 1 theme style element');
+      assert.equal(themeState.bodyBg, preset.bodyBg, `Theme ${preset.id} body bg`);
+      assert.equal(themeState.cardBg, preset.cardBg, `Theme ${preset.id} card surface`);
+      assert.equal(themeState.cardBorder, preset.border, `Theme ${preset.id} border`);
+      assert.equal(themeState.customCardBg, 'rgb(252, 231, 243)', 'User Style Editor override must persist over theme');
+
+      // Web Lego UI itself must remain untouched by host theme
+      assert.equal(
+        await toolbar.evaluate((el) => getComputedStyle(el).backgroundColor),
+        'rgb(23, 23, 25)'
+      );
+    }
+
+    // Undo / Redo theme switch & restore Original
+    await page.locator('[data-testid="wl-btn-undo"]').click();
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(19, 17, 41)');
+    await page.locator('[data-testid="wl-btn-redo"]').click();
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(253, 246, 227)');
+
+    await page.locator('[data-testid="wl-theme-none"]').click();
+    assert.equal(await page.locator('#web-lego-theme-style').count(), 0);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(248, 250, 252)');
+
+    // Re-apply minimal-dark, save, refresh & verify persistence
+    await page.locator('[data-testid="wl-theme-minimal-dark"]').click();
+    await page.locator('[data-testid="wl-btn-save"]').click();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(350);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(13, 15, 18)');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('product-1')).backgroundColor), 'rgb(22, 25, 32)');
+
+    // Confirm unrelated article.html is unaffected
     await page.goto(articleUrl, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(300);
     assert.equal(
       await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
       'rgb(250, 250, 250)'
     );
-    record('Global Theme Preset & URL scoping work across pages', true);
+    record('All 6 Global Theme Presets, Original restore, Undo/Redo, Save/Reload & isolation verified', true);
 
     const dashUrl = `${baseUrl}/dashboard.html`;
     await page.goto(dashUrl, { waitUntil: 'domcontentloaded' });

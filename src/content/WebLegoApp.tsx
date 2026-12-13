@@ -324,14 +324,18 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     [applySnapshot, editor]
   );
 
-  // Start Resize drag from an overlay handle
+  // Start Resize drag from an overlay handle (only permitted when Resize tool is active)
   const handleStartResize = useCallback(
     (dir: ResizeDirection, startEvt: React.PointerEvent) => {
+      if (stateRef.current.activeTool !== 'resize') return;
       const el = stateRef.current.selectedEl;
       if (!el) return;
 
       startEvt.preventDefault();
       isInteractingRef.current = true;
+
+      const touchesWidth = dir.includes('e') || dir.includes('w');
+      const touchesHeight = dir.includes('n') || dir.includes('s');
 
       const { key, fingerprint } = editor.getOrRegisterElement(el);
       const currentSnapshot: EditSnapshot = cloneSnapshot({
@@ -361,8 +365,8 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       const baseTx = existingEdit.layout.translateX ?? 0;
       const baseTy = existingEdit.layout.translateY ?? 0;
 
-      let latestW = Math.round(baseW);
-      let latestH = Math.round(baseH);
+      let latestW = existingEdit.layout.width;
+      let latestH = existingEdit.layout.height;
       let latestTx = Math.round(baseTx);
       let latestTy = Math.round(baseTy);
       let resized = false;
@@ -401,8 +405,8 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           nextTy = baseTy + actualDeltaH;
         }
 
-        latestW = Math.round(nextW);
-        latestH = Math.round(nextH);
+        latestW = touchesWidth ? Math.round(nextW) : existingEdit.layout.width;
+        latestH = touchesHeight ? Math.round(nextH) : existingEdit.layout.height;
         latestTx = Math.round(nextTx);
         latestTy = Math.round(nextTy);
 
@@ -417,9 +421,10 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           },
         };
         editor.applyEditToElement(el, previewEdit);
-        setSelectedRect(getBox(el));
+        const liveBox = getBox(el);
+        setSelectedRect(liveBox);
         setLiveBadge({
-          text: `${latestW} × ${latestH}`,
+          text: `${Math.round(liveBox?.width ?? nextW)} × ${Math.round(liveBox?.height ?? nextH)}`,
           x: me.clientX,
           y: me.clientY,
         });

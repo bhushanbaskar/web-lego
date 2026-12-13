@@ -11,6 +11,7 @@ import { StyleOverrides } from '../../shared/types';
 import { readComputedStyleDefaults } from '../editor';
 import { getElementLabel } from '../identifier';
 import { ColorPicker } from './ColorPicker';
+import { DarkSelect, DarkSelectOption } from './DarkSelect';
 import { RectBox } from './Overlays';
 import { RangeSlider } from './RangeSlider';
 
@@ -25,7 +26,24 @@ interface StyleEditorProps {
   onClose: () => void;
 }
 
-const SHADOW_PRESETS: Array<{ label: string; value: string }> = [
+const WEIGHT_OPTIONS: DarkSelectOption[] = [
+  { value: '300', label: '300 · Light' },
+  { value: '400', label: '400 · Regular' },
+  { value: '500', label: '500 · Medium' },
+  { value: '600', label: '600 · Semibold' },
+  { value: '700', label: '700 · Bold' },
+  { value: '800', label: '800 · Extra Bold' },
+];
+
+const BORDER_STYLE_OPTIONS: DarkSelectOption[] = [
+  { value: 'none', label: 'None' },
+  { value: 'solid', label: 'Solid' },
+  { value: 'dashed', label: 'Dashed' },
+  { value: 'dotted', label: 'Dotted' },
+  { value: 'double', label: 'Double' },
+];
+
+const SHADOW_PRESETS: DarkSelectOption[] = [
   { label: 'Default', value: '' },
   { label: 'None', value: 'none' },
   { label: 'Subtle', value: '0 2px 8px rgba(0, 0, 0, 0.12)' },
@@ -39,6 +57,70 @@ function parsePx(val: string | undefined, fallback: number): number {
   const n = parseFloat(val);
   return Number.isFinite(n) ? Math.round(n) : fallback;
 }
+
+interface NumericFieldProps {
+  ariaLabel: string;
+  testId: string;
+  value: number;
+  min: number;
+  max: number;
+  unit?: string;
+  onChangeValue: (next: number) => void;
+}
+
+const NumericField: React.FC<NumericFieldProps> = ({
+  ariaLabel,
+  testId,
+  value,
+  min,
+  max,
+  unit = 'px',
+  onChangeValue,
+}) => {
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const commit = (raw: string) => {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) {
+      setDraft(String(value));
+      return;
+    }
+    const clamped = Math.min(max, Math.max(min, Math.round(parsed)));
+    setDraft(String(clamped));
+    if (clamped !== value) {
+      onChangeValue(clamped);
+    }
+  };
+
+  return (
+    <div className="wl-unit-field">
+      <input
+        type="number"
+        min={min}
+        max={max}
+        aria-label={ariaLabel}
+        data-testid={testId}
+        className="wl-unit-input"
+        value={draft}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          if (raw === '') return;
+          const n = Number(raw);
+          if (Number.isFinite(n) && n >= min && n <= max) {
+            onChangeValue(Math.round(n));
+          }
+        }}
+        onBlur={(e) => commit(e.target.value)}
+      />
+      <span className="wl-unit-suffix">{unit}</span>
+    </div>
+  );
+};
 
 export const StyleEditor: React.FC<StyleEditorProps> = ({
   selectedEl,
@@ -59,10 +141,9 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
     return readComputedStyleDefaults(selectedEl);
   }, [selectedEl]);
 
-  // Compute smart non-obscuring position when element changes or panel opens
   useEffect(() => {
     if (!selectedEl || !selectedRect) return;
-    const panelWidth = 288;
+    const panelWidth = 296;
     const panelHeight = 472;
     const gap = 14;
 
@@ -78,18 +159,18 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
       x = Math.max(12, window.innerWidth - panelWidth - 16);
     }
 
-    const barX = toolbarPos?.x ?? (window.innerWidth - 420) / 2;
-    const barY = toolbarPos?.y ?? window.innerHeight - 66;
-    const barW = 430;
+    const barX = toolbarPos?.x ?? (window.innerWidth - 450) / 2;
+    const barY = toolbarPos?.y ?? window.innerHeight - 74;
+    const barW = 460;
     const overlapsBarX = x < barX + barW && x + panelWidth > barX;
 
     const maxBottomLimit = overlapsBarX
-      ? Math.min(window.innerHeight - 16, barY - 12)
+      ? Math.min(window.innerHeight - 16, barY - 14)
       : window.innerHeight - 16;
 
     let y = Math.max(12, Math.min(selectedRect.top, maxBottomLimit - panelHeight));
-    if (overlapsBarX && y + panelHeight > barY - 8 && barY + 56 + panelHeight <= window.innerHeight - 12) {
-      y = barY + 56;
+    if (overlapsBarX && y + panelHeight > barY - 8 && barY + 58 + panelHeight <= window.innerHeight - 12) {
+      y = barY + 58;
     }
 
     setPos({ x: Math.round(x), y: Math.round(y) });
@@ -255,50 +336,27 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <div className="wl-row">
             <span className="wl-field-label">Font Size</span>
             <div className="wl-control-group">
-              <RangeSlider
-                min={10}
-                max={72}
+              <NumericField
+                ariaLabel="Font size px"
+                testId="wl-style-font-size"
                 value={fontSize}
-                ariaLabel="Font size slider"
-                testId="wl-slider-font-size"
-                onChange={(v) => onUpdateStyle({ fontSize: `${v}px` }, 'fontSize')}
-              />
-              <input
-                type="number"
                 min={8}
-                max={120}
-                aria-label="Font size px"
-                data-testid="wl-style-font-size"
-                className="wl-num-input"
-                value={fontSize}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n) && n >= 8) {
-                    onUpdateStyle({ fontSize: `${n}px` }, 'fontSize');
-                  }
-                }}
+                max={144}
+                unit="px"
+                onChangeValue={(n) => onUpdateStyle({ fontSize: `${n}px` }, 'fontSize')}
               />
             </div>
           </div>
 
           <div className="wl-row">
             <span className="wl-field-label">Weight</span>
-            <select
-              aria-label="Font weight"
-              data-testid="wl-style-font-weight"
-              className="wl-select"
+            <DarkSelect
+              ariaLabel="Font weight"
+              testId="wl-style-font-weight"
               value={fontWeight}
-              onChange={(e) =>
-                onUpdateStyle({ fontWeight: e.target.value }, 'fontWeight')
-              }
-            >
-              <option value="300">300 · Light</option>
-              <option value="400">400 · Regular</option>
-              <option value="500">500 · Medium</option>
-              <option value="600">600 · Semibold</option>
-              <option value="700">700 · Bold</option>
-              <option value="800">800 · Extra Bold</option>
-            </select>
+              options={WEIGHT_OPTIONS}
+              onChange={(val) => onUpdateStyle({ fontWeight: val }, 'fontWeight')}
+            />
           </div>
 
           <div className="wl-row">
@@ -330,30 +388,18 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <div className="wl-section-label">Shape</div>
 
           <div className="wl-row">
-            <span className="wl-field-label">Radius</span>
+            <span className="wl-field-label">Border Radius</span>
             <div className="wl-control-group">
-              <RangeSlider
-                min={0}
-                max={48}
+              <NumericField
+                ariaLabel="Border radius px"
+                testId="wl-style-radius"
                 value={borderRadius}
-                ariaLabel="Border radius slider"
-                testId="wl-slider-radius"
-                onChange={(v) => onUpdateStyle({ borderRadius: `${v}px` }, 'borderRadius')}
-              />
-              <input
-                type="number"
                 min={0}
                 max={200}
-                aria-label="Border radius px"
-                data-testid="wl-style-radius"
-                className="wl-num-input"
-                value={borderRadius}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n) && n >= 0) {
-                    onUpdateStyle({ borderRadius: `${n}px` }, 'borderRadius');
-                  }
-                }}
+                unit="px"
+                onChangeValue={(n) =>
+                  onUpdateStyle({ borderRadius: `${n}px` }, 'borderRadius')
+                }
               />
             </div>
           </div>
@@ -361,49 +407,29 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <div className="wl-row">
             <span className="wl-field-label">Border Width</span>
             <div className="wl-control-group">
-              <RangeSlider
-                min={0}
-                max={16}
+              <NumericField
+                ariaLabel="Border width px"
+                testId="wl-style-border-width"
                 value={borderWidth}
-                ariaLabel="Border width slider"
-                testId="wl-slider-border-width"
-                onChange={(v) => onUpdateStyle({ borderWidth: `${v}px` }, 'borderWidth')}
-              />
-              <input
-                type="number"
                 min={0}
                 max={32}
-                aria-label="Border width px"
-                data-testid="wl-style-border-width"
-                className="wl-num-input"
-                value={borderWidth}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n) && n >= 0) {
-                    onUpdateStyle({ borderWidth: `${n}px` }, 'borderWidth');
-                  }
-                }}
+                unit="px"
+                onChangeValue={(n) =>
+                  onUpdateStyle({ borderWidth: `${n}px` }, 'borderWidth')
+                }
               />
             </div>
           </div>
 
           <div className="wl-row">
             <span className="wl-field-label">Border Style</span>
-            <select
-              aria-label="Border style"
-              data-testid="wl-style-border-style"
-              className="wl-select"
+            <DarkSelect
+              ariaLabel="Border style"
+              testId="wl-style-border-style"
               value={borderStyle}
-              onChange={(e) =>
-                onUpdateStyle({ borderStyle: e.target.value }, 'borderStyle')
-              }
-            >
-              <option value="none">None</option>
-              <option value="solid">Solid</option>
-              <option value="dashed">Dashed</option>
-              <option value="dotted">Dotted</option>
-              <option value="double">Double</option>
-            </select>
+              options={BORDER_STYLE_OPTIONS}
+              onChange={(val) => onUpdateStyle({ borderStyle: val }, 'borderStyle')}
+            />
           </div>
         </div>
 
@@ -422,68 +448,40 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                 testId="wl-slider-opacity"
                 onChange={(v) => onUpdateStyle({ opacity: String(v / 100) }, 'opacity')}
               />
-              <input
-                type="number"
+              <NumericField
+                ariaLabel="Opacity percent"
+                testId="wl-style-opacity"
+                value={opacityPct}
                 min={0}
                 max={100}
-                aria-label="Opacity percent"
-                data-testid="wl-style-opacity"
-                className="wl-num-input"
-                value={opacityPct}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n) && n >= 0 && n <= 100) {
-                    onUpdateStyle({ opacity: String(n / 100) }, 'opacity');
-                  }
-                }}
+                unit="%"
+                onChangeValue={(n) => onUpdateStyle({ opacity: String(n / 100) }, 'opacity')}
               />
             </div>
           </div>
 
           <div className="wl-row">
             <span className="wl-field-label">Shadow</span>
-            <select
-              aria-label="Box shadow"
-              data-testid="wl-style-shadow"
-              className="wl-select"
+            <DarkSelect
+              ariaLabel="Box shadow"
+              testId="wl-style-shadow"
               value={styles.boxShadow ?? ''}
-              onChange={(e) =>
-                onUpdateStyle({ boxShadow: e.target.value }, 'boxShadow')
-              }
-            >
-              {SHADOW_PRESETS.map((preset) => (
-                <option key={preset.label} value={preset.value}>
-                  {preset.label}
-                </option>
-              ))}
-            </select>
+              options={SHADOW_PRESETS}
+              onChange={(val) => onUpdateStyle({ boxShadow: val }, 'boxShadow')}
+            />
           </div>
 
           <div className="wl-row">
             <span className="wl-field-label">Padding</span>
             <div className="wl-control-group">
-              <RangeSlider
-                min={0}
-                max={64}
+              <NumericField
+                ariaLabel="Padding px"
+                testId="wl-style-padding"
                 value={padding}
-                ariaLabel="Padding slider"
-                testId="wl-slider-padding"
-                onChange={(v) => onUpdateStyle({ padding: `${v}px` }, 'padding')}
-              />
-              <input
-                type="number"
                 min={0}
                 max={160}
-                aria-label="Padding px"
-                data-testid="wl-style-padding"
-                className="wl-num-input"
-                value={padding}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n) && n >= 0) {
-                    onUpdateStyle({ padding: `${n}px` }, 'padding');
-                  }
-                }}
+                unit="px"
+                onChangeValue={(n) => onUpdateStyle({ padding: `${n}px` }, 'padding')}
               />
             </div>
           </div>
@@ -491,28 +489,14 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <div className="wl-row">
             <span className="wl-field-label">Margin</span>
             <div className="wl-control-group">
-              <RangeSlider
-                min={0}
-                max={64}
+              <NumericField
+                ariaLabel="Margin px"
+                testId="wl-style-margin"
                 value={margin}
-                ariaLabel="Margin slider"
-                testId="wl-slider-margin"
-                onChange={(v) => onUpdateStyle({ margin: `${v}px` }, 'margin')}
-              />
-              <input
-                type="number"
                 min={0}
                 max={160}
-                aria-label="Margin px"
-                data-testid="wl-style-margin"
-                className="wl-num-input"
-                value={margin}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n) && n >= 0) {
-                    onUpdateStyle({ margin: `${n}px` }, 'margin');
-                  }
-                }}
+                unit="px"
+                onChangeValue={(n) => onUpdateStyle({ margin: `${n}px` }, 'margin')}
               />
             </div>
           </div>

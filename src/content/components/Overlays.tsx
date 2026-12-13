@@ -58,9 +58,7 @@ export const Overlays: React.FC<OverlaysProps> = ({
     selectedRect.width > 0 &&
     selectedRect.height > 0;
 
-  const showHandles = Boolean(
-    showSelection && (activeTool === 'resize' || activeTool === 'select')
-  );
+  const showHandles = Boolean(showSelection && activeTool === 'resize');
   const barBelow = selectedRect ? selectedRect.top < 34 : false;
 
   return (

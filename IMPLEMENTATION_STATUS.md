@@ -62,8 +62,8 @@
 |---|---|---|---|
 | UP.1 | Notion Dark Aesthetic (Settings & Style Editor) | VERIFIED | Deep charcoal surfaces (`#191919`/`#1e1e1e`/`#242424`), muted secondary text, soft borders |
 | UP.2 | Keyboard Shortcut Active-State Fix | VERIFIED | Prevented sticky mouse `:focus` rings & cleared Shadow DOM activeElement on shortcut switch |
-| UP.3 | Toolbar Icon & Dimension Upgrade | VERIFIED | Crisp `17px` (`strokeWidth={2}`) Lucide icons, `36×36px` buttons, balanced pill spacing |
-| UP.4 | Toolbar Utility Group Reorganization | VERIFIED | `Move Toolbar` grip placed beside `Close Toolbar` in right utility group with tooltip |
+| UP.3 | Toolbar Icon & Smooth Capsule Upgrade | VERIFIED | Smooth filled solid SVG icons (`ToolbarIcons.tsx`), deep black pill (`#171719`), `36×36px` buttons |
+| UP.4 | Hover-Reveal Move Ear & macOS Uplift | VERIFIED | Darker black (`#0a0a0b`) `Move Toolbar` ear slides from behind `×` on hover; `motion/react` dock uplift wave |
 | UP.5 | Inter Variable Typography | VERIFIED | Self-hosted `@fontsource-variable/inter` (`100..900`) registered for Shadow DOM |
 | UP.6 | Mac Genie Toolbar Animation | VERIFIED | `motion/react` `AnimatePresence` + dock radial glow (`prefers-reduced-motion` aware) |
 | UP.7 | Upgraded Range Slider | VERIFIED | `@radix-ui/react-slider` styled in Notion dark theme across all 6 Style Editor sliders |

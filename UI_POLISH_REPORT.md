@@ -29,13 +29,14 @@
 
 - [src/content/components/MacGenieDock.tsx](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/components/MacGenieDock.tsx) *(new)* — Mac Genie entrance/exit wrapper with reduced-motion support
 - [src/content/components/RangeSlider.tsx](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/components/RangeSlider.tsx) *(new)* — Radix-based dark range slider component
+- [src/content/components/ToolbarIcons.tsx](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/components/ToolbarIcons.tsx) *(new)* — Smooth filled solid SVG icon set matching the dark capsule toolbar aesthetic
 - [src/vite-env.d.ts](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/vite-env.d.ts) *(new)* — TypeScript declaration for `?inline` `.woff2` font imports
 - [src/content/index.tsx](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/index.tsx) — Inlined `inter-latin-wght-normal.woff2` (`?inline`) registered via `FontFace` API + Shadow DOM `@font-face`
 - [src/content/components/Toolbar.tsx](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/components/Toolbar.tsx) —
   - Fixed sticky `:focus` outline bug on pointer click (`onPointerDown` `preventDefault()` + `blur()`), ensuring keyboard tool switching never visually highlights two tools.
-  - Reorganized utility section at the right end of the toolbar (`| [Move Toolbar] [Close Toolbar]`) with explicit `"Move Toolbar"` tooltip and `GripVertical` affordance.
-  - Upgraded all Lucide icons to `size={17}` and `strokeWidth={2}`.
-  - Used `offsetWidth` / `offsetHeight` for initial centering so Mac Genie `scaleX/scaleY` entrance transforms never skew positioning.
+  - Added hover-revealed `Move Toolbar` ear (`.wl-move-ear`, `#0a0a0b`) that slides smoothly out from behind `Close` (`×`) when hovering `Settings` / `Close`.
+  - Added macOS Dock spring uplift animation (`useMotionValue` + `useTransform` + `useSpring`) on `.wl-tool-visual` inside fixed-hit-box buttons.
+  - Switched to smooth filled solid icons (`ToolbarIcons.tsx`) and `offsetWidth` / `offsetHeight` centering.
 - [src/content/WebLegoApp.tsx](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/WebLegoApp.tsx) — Kept `<Toolbar visible={active} />` mounted during `AnimatePresence` exit, cleared Shadow DOM focus on keyboard tool shortcuts, and moved toast notifications to top-center so they never overlap Settings controls or toolbar tooltips.
 - [src/content/components/StyleEditor.tsx](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/components/StyleEditor.tsx) — Integrated `<RangeSlider />` across all 6 numeric slider rows.
 - [src/content/components/ColorPicker.tsx](file:///c:/Users/Bhushan%20Baskar/Desktop/Silicon%20Valley%20hackathon/src/content/components/ColorPicker.tsx) — Prevented multiple simultaneous color popovers via `wl-cp-open` coordination and swatch-triggered opening.
