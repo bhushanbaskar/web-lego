@@ -1107,10 +1107,15 @@ async function main() {
     await page.locator('#buy-1').click();
     assert.equal(await page.locator('#cart-count').innerText(), 'Cart: 0');
 
-    // Click #product-1 to select it -> normal selection outline + 2 sibling candidates identified
+    // Phase 1: Click #product-1 -> normal selection outline + Done button (0 swap targets highlighted before Done)
     await page.mouse.click(p1Before.x + p1Before.width - 8, p1Before.y + 8);
     await page.locator('[data-testid="wl-select-box"]').waitFor({ state: 'visible' });
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#product-1'));
+    assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 0);
+    await page.locator('[data-testid="wl-swap-confirm-btn"]').click();
+
+    // Phase 2: Source locked & 2 sibling swap targets highlighted
+    await page.locator('[data-testid="wl-select-box"].swap-locked').waitFor({ state: 'visible' });
     assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 2);
 
     // Drag selected #product-1 toward #product-3 -> check drag state & drop-target indicator mid-drag
@@ -1226,9 +1231,10 @@ async function main() {
     const videoBox = await page.locator('#sample-video').boundingBox();
     const labelBox = await page.locator('#checkbox-label').boundingBox();
     assert(videoBox && labelBox);
-    // Click to select #sample-video first (selection-first Swap UX; video remains paused)
+    // Phase 1 click -> confirm with Done -> Phase 2 drag #sample-video -> #checkbox-label
     await page.mouse.click(videoBox.x + 40, videoBox.y + 40);
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#sample-video'));
+    await page.locator('[data-testid="wl-swap-confirm-btn"]').click();
     await page.mouse.move(videoBox.x + 40, videoBox.y + 40);
     await page.mouse.down();
     await page.mouse.move(labelBox.x + labelBox.width / 2, labelBox.y + labelBox.height / 2, {
@@ -1267,6 +1273,7 @@ async function main() {
     assert(m1Box && m3Box);
     await page.mouse.click(m1Box.x + m1Box.width - 6, m1Box.y + 6);
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#metric-users'));
+    await page.locator('[data-testid="wl-swap-confirm-btn"]').click();
     await page.mouse.move(m1Box.x + m1Box.width / 2, m1Box.y + 30);
     await page.mouse.down();
     await page.mouse.move(m3Box.x + m3Box.width / 2, m3Box.y + 30, { steps: 10 });
@@ -1310,10 +1317,13 @@ async function main() {
       document.querySelector('main.dash-main')?.appendChild(grid);
     });
 
+    // Return from Phase 2 locked #metric-users to Phase 1 before selecting a new container's card
+    await page.locator('[data-testid="wl-swap-cancel-source-btn"]').click();
     const yt1Box = await page.locator('#yt-sim-grid test-yt-card').nth(0).boundingBox();
     const yt2Box = await page.locator('#yt-sim-grid test-yt-card').nth(1).boundingBox();
     assert(yt1Box && yt2Box);
     await page.mouse.click(yt1Box.x + yt1Box.width - 6, yt1Box.y + 6);
+    await page.locator('[data-testid="wl-swap-confirm-btn"]').click();
     await page.mouse.move(yt1Box.x + yt1Box.width / 2, yt1Box.y + 20);
     await page.mouse.down();
     await page.mouse.move(yt2Box.x + yt2Box.width / 2, yt2Box.y + 20, { steps: 10 });
@@ -1425,147 +1435,122 @@ async function main() {
     );
     record('LEFT/RIGHT Element Navigator skips non-selectable nodes and wraps around', true);
 
-    // 5. Activate Swap Tool -> verify initial selection behaves like Selection Tool + parent wrapper -> DOWN -> siblings -> click-swap & drag-swap!
+    // 5. Phase 1 Swap Tool: click large wrapper -> navigate down -> navigate between cards -> click Done!
     await page.locator('[data-testid="wl-btn-swap"]').click();
 
-    // Select an incorrect outer parent wrapper (#nav-lab-wrapper): must show 0 swap candidates
     const outerBox = await page.locator('#nav-lab-wrapper').boundingBox();
     assert(outerBox);
     await page.mouse.click(outerBox.x + outerBox.width - 8, outerBox.y + 8);
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#nav-lab-wrapper'));
     assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 0);
 
-    // Navigate DOWN into #nav-card-row then DOWN to #small-card-1
+    // Navigate DOWN into #nav-card-row -> #small-card-1 -> RIGHT to #small-card-2 -> LEFT back to #small-card-1
     await page.locator('[data-testid="wl-nav-down"]').click();
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#nav-card-row'));
     await page.locator('[data-testid="wl-nav-down"]').click();
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
-
-    // Navigate between siblings in Swap mode
     await page.locator('[data-testid="wl-nav-right"]').click();
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-2'));
     await page.locator('[data-testid="wl-nav-left"]').click();
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
 
-    // Eligible sibling swap candidates must now be visually highlighted (2 candidates: card-2 & card-3)
-    assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 2);
-    await page.locator('[data-testid="wl-swap-candidates-pill"]').waitFor({ state: 'visible' });
+    // Before clicking Done, sibling swapping MUST NOT be enabled
+    assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 0);
+    await page.locator('[data-testid="wl-swap-confirm-btn"]').waitFor({ state: 'visible' });
 
-    // Click sibling candidate #small-card-2 -> source stays #small-card-1, target staged, click explicit Swap!
-    const sc2ClickBox = await page.locator('#small-card-2').boundingBox();
-    assert(sc2ClickBox);
-    await page.mouse.click(sc2ClickBox.x + sc2ClickBox.width - 6, sc2ClickBox.y + 6);
-    assert(
-      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'),
-      'Source selection must stay #small-card-1 when staging sibling candidate'
-    );
-    await page.locator('[data-testid="wl-swap-target-box"]').waitFor({ state: 'visible' });
-    await page.locator('[data-testid="wl-swap-exec-btn"]').click();
+    // Click Done — Confirm Element -> Phase 2 locks #small-card-1, hides arrows, highlights Card 2 & Card 3
+    await page.locator('[data-testid="wl-swap-confirm-btn"]').click();
+    await page.locator('[data-testid="wl-select-box"].swap-locked').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-swap-locked-pill"]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('[data-testid="wl-element-navigator"]').count(), 0, 'Arrows must hide in Phase 2');
+    assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 2);
+
+    // Phase 2 swap #1: Click Card 2 directly -> [small-card-2, small-card-1, small-card-3]; Card 1 stays locked!
+    const sc2Box1 = await page.locator('#small-card-2').boundingBox();
+    assert(sc2Box1);
+    await page.mouse.click(sc2Box1.x + sc2Box1.width - 6, sc2Box1.y + 6);
     await page.waitForTimeout(360);
 
     let swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
     assert.deepEqual(swappedIds, ['small-card-2', 'small-card-1', 'small-card-3']);
-
-    // Verify source #small-card-1 stays selected & its candidate boxes recalculated in new DOM order!
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
+    await page.locator('[data-testid="wl-select-box"].swap-locked').waitFor({ state: 'visible' });
     assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 2);
 
-    // 6. Drag the SAME source element (#small-card-1) back onto #small-card-2 directly in Swap mode!
-    const sc1AfterFirstSwap = await page.locator('#small-card-1').boundingBox();
-    const sc2AfterFirstSwap = await page.locator('#small-card-2').boundingBox();
-    assert(sc1AfterFirstSwap && sc2AfterFirstSwap);
-    await page.mouse.move(sc1AfterFirstSwap.x + sc1AfterFirstSwap.width / 2, sc1AfterFirstSwap.y + sc1AfterFirstSwap.height / 2);
+    // Phase 2 swap #2 (same locked source Card 1 -> click Card 3 directly without clicking Done again!)
+    const sc3Box = await page.locator('#small-card-3').boundingBox();
+    assert(sc3Box);
+    await page.mouse.click(sc3Box.x + sc3Box.width - 6, sc3Box.y + 6);
+    await page.waitForTimeout(360);
+
+    swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
+    assert.deepEqual(swappedIds, ['small-card-2', 'small-card-3', 'small-card-1']);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
+
+    // Phase 2 swap #3: Drag locked Card 1 onto Card 2 (or Card 3 -> back to [small-card-1, small-card-3, small-card-2])!
+    const sc1Pos3 = await page.locator('#small-card-1').boundingBox();
+    const sc2Pos3 = await page.locator('#small-card-2').boundingBox();
+    assert(sc1Pos3 && sc2Pos3);
+    await page.mouse.move(sc1Pos3.x + sc1Pos3.width / 2, sc1Pos3.y + sc1Pos3.height / 2);
     await page.mouse.down();
-    await page.mouse.move(sc2AfterFirstSwap.x + sc2AfterFirstSwap.width / 2, sc2AfterFirstSwap.y + sc2AfterFirstSwap.height / 2, { steps: 14 });
+    await page.mouse.move(sc2Pos3.x + sc2Pos3.width / 2, sc2Pos3.y + sc2Pos3.height / 2, { steps: 14 });
     await page.mouse.up();
     await page.waitForTimeout(450);
 
     swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
-    assert.deepEqual(swappedIds, ['small-card-1', 'small-card-2', 'small-card-3']);
+    assert.deepEqual(swappedIds, ['small-card-1', 'small-card-3', 'small-card-2']);
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
+    record('Two-phase Swap Tool (Phase 1 confirm -> Phase 2 repeated click/drag swaps with locked source) works', true);
 
-    // 7. Independently select BOTH swapped cards & images in Swap mode AND Select mode (no parent fallback!)
+    // Cancel returns cleanly to Phase 1, allowing independent element/image selection & sibling navigation!
+    await page.locator('[data-testid="wl-swap-cancel-source-btn"]').click();
+    assert.equal(await page.locator('[data-testid="wl-select-box"]').count(), 0);
+    assert.equal(await page.locator('[data-testid="wl-swap-candidate-box"]').count(), 0);
+
     const sc1ImgAfter = await page.locator('#small-card-1-img').boundingBox();
     const sc2ImgAfter = await page.locator('#small-card-2-img').boundingBox();
     assert(sc1ImgAfter && sc2ImgAfter);
 
-    // While #small-card-1 is source selection, clicking #small-card-2-img stages #small-card-2 as target
-    await page.mouse.click(sc2ImgAfter.x + 12, sc2ImgAfter.y + 12);
-    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
-    assert(
-      (await page.locator('[data-testid="wl-swap-target-box"]').innerText()).includes('#small-card-2'),
-      'Clicking candidate sibling image must stage #small-card-2 while preserving source #small-card-1'
-    );
-
-    // Clicking non-candidate #small-card-1-img directly selects the image cleanly
-    await page.mouse.click(sc1ImgAfter.x + 12, sc1ImgAfter.y + 12);
-    const labelImgInSwap = await page.locator('[data-testid="wl-select-label"]').innerText();
-    assert(
-      labelImgInSwap.includes('#small-card-1-img'),
-      `Image inside swapped #small-card-1 must remain directly selectable in Swap mode, got ${labelImgInSwap}`
-    );
-
-    await page.locator('[data-testid="wl-btn-select"]').click();
-    const sc1PostPos = await page.locator('#small-card-1').boundingBox();
-    const sc2PostPos = await page.locator('#small-card-2').boundingBox();
-    assert(sc1PostPos && sc2PostPos);
-
-    await page.mouse.click(sc1PostPos.x + sc1PostPos.width - 6, sc1PostPos.y + 6);
-    assert(
-      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'),
-      'Swapped #small-card-1 must remain independently selectable without selecting parent'
-    );
-    await page.mouse.click(sc2PostPos.x + sc2PostPos.width - 6, sc2PostPos.y + 6);
-    assert(
-      (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-2'),
-      'Swapped #small-card-2 must remain independently selectable without selecting parent'
-    );
     await page.mouse.click(sc2ImgAfter.x + 12, sc2ImgAfter.y + 12);
     assert(
       (await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-2-img'),
-      'Swapped #small-card-2 image must remain independently selectable in Select mode'
+      'In Phase 1 after swaps, #small-card-2-img must be directly selectable'
     );
-    record('Selection-first Swap Tool, wrapper navigation, candidate staging & post-swap reselection work', true);
-
-    // 8. Swap #small-card-1 & #small-card-2 again, verify sibling arrows & Undo/Redo
-    await page.locator('[data-testid="wl-btn-swap"]').click();
-    await page.mouse.click(sc1PostPos.x + sc1PostPos.width - 6, sc1PostPos.y + 6);
-    await page.mouse.move(sc1PostPos.x + sc1PostPos.width / 2, sc1PostPos.y + sc1PostPos.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(sc2PostPos.x + sc2PostPos.width / 2, sc2PostPos.y + sc2PostPos.height / 2, { steps: 14 });
-    await page.mouse.up();
-    await page.waitForTimeout(450);
-
-    swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
-    assert.deepEqual(swappedIds, ['small-card-2', 'small-card-1', 'small-card-3']);
-
-    // Order is [small-card-2, small-card-1, small-card-3]; #small-card-1 is selected -> LEFT -> #small-card-2, RIGHT -> #small-card-1 -> #small-card-3
-    await page.locator('[data-testid="wl-nav-left"]').click();
+    await page.locator('[data-testid="wl-nav-up"]').click();
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-2'));
-    await page.locator('[data-testid="wl-nav-right"]').click();
-    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
-    await page.locator('[data-testid="wl-nav-right"]').click();
+    await page.locator('[data-testid="wl-nav-left"]').click();
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-3'));
-    record('Post-swap sibling navigator arrows & candidate recalculation stay synchronized', true);
+    await page.locator('[data-testid="wl-nav-left"]').click();
+    assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#small-card-1'));
+    record('Cancel unlocks source cleanly; all swapped cards & nested images remain independently selectable & navigable', true);
 
+    // Undo / Redo test on #nav-card-row swaps
+    await page.locator('[data-testid="wl-swap-confirm-btn"]').click();
+    const sc3UndoBox = await page.locator('#small-card-3').boundingBox();
+    assert(sc3UndoBox);
+    await page.mouse.click(sc3UndoBox.x + sc3UndoBox.width - 6, sc3UndoBox.y + 6);
+    await page.waitForTimeout(360);
+    // Order: [small-card-3, small-card-1, small-card-2]
     await page.locator('[data-testid="wl-btn-undo"]').click();
     await page.waitForTimeout(150);
     swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
-    assert.deepEqual(swappedIds, ['small-card-1', 'small-card-2', 'small-card-3']);
+    assert.deepEqual(swappedIds, ['small-card-1', 'small-card-3', 'small-card-2']);
 
     await page.locator('[data-testid="wl-btn-redo"]').click();
     await page.waitForTimeout(150);
     swappedIds = await page.locator('#nav-card-row > .nav-card').evaluateAll((els) => els.map((e) => e.id));
-    assert.deepEqual(swappedIds, ['small-card-2', 'small-card-1', 'small-card-3']);
-    record('Repeated swapping & Undo/Redo on swapped elements work reliably', true);
+    assert.deepEqual(swappedIds, ['small-card-3', 'small-card-1', 'small-card-2']);
+    record('Undo/Redo restores and reapplies Phase 2 sibling swaps cleanly', true);
 
-    // 9. Swap persistent fixture cards (#product-1 & #product-2) via click-to-stage + Swap, Save, Refresh, then reselect & navigate
+    // 9. Swap persistent fixture cards (#product-1 & #product-2) via Phase 1 Done -> Phase 2 Click -> Save -> Reload
+    await page.locator('[data-testid="wl-swap-cancel-source-btn"]').click();
     const pr1Box = await page.locator('#product-1').boundingBox();
     const pr2Box = await page.locator('#product-2').boundingBox();
     assert(pr1Box && pr2Box);
     await page.mouse.click(pr1Box.x + pr1Box.width - 6, pr1Box.y + 6);
     assert((await page.locator('[data-testid="wl-select-label"]').innerText()).includes('#product-1'));
+    await page.locator('[data-testid="wl-swap-confirm-btn"]').click();
     await page.mouse.click(pr2Box.x + pr2Box.width - 6, pr2Box.y + 6);
-    await page.locator('[data-testid="wl-swap-exec-btn"]').click();
     await page.waitForTimeout(360);
 
     await page.locator('[data-testid="wl-btn-save"]').click();
