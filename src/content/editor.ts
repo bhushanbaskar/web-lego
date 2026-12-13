@@ -224,6 +224,10 @@ export class PageEditorEngine {
     return this.elementKeys.get(el);
   }
 
+  getFlowNode(el: HTMLElement): HTMLElement {
+    return this.portals.get(el)?.placeholder ?? el;
+  }
+
   getLiveElement(key: string, fingerprint?: ElementFingerprint): HTMLElement | null {
     const cached = this.trackedElements.get(key);
     if (cached && cached.isConnected) {

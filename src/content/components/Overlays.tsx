@@ -14,6 +14,8 @@ interface OverlaysProps {
   hoveredRect: RectBox | null;
   selectedEl: HTMLElement | null;
   selectedRect: RectBox | null;
+  swapContainerRect: RectBox | null;
+  isSwapping: boolean;
   canSelectParent: boolean;
   onSelectParent: () => void;
   activeTool: ToolId;
@@ -37,6 +39,8 @@ export const Overlays: React.FC<OverlaysProps> = ({
   hoveredRect,
   selectedEl,
   selectedRect,
+  swapContainerRect,
+  isSwapping,
   canSelectParent,
   onSelectParent,
   activeTool,
@@ -45,6 +49,7 @@ export const Overlays: React.FC<OverlaysProps> = ({
 }) => {
   const showHover =
     activeTool !== null &&
+    !isSwapping &&
     hoveredEl &&
     hoveredRect &&
     hoveredEl !== selectedEl &&
@@ -53,19 +58,39 @@ export const Overlays: React.FC<OverlaysProps> = ({
 
   const showSelection =
     activeTool !== null &&
+    activeTool !== 'swap' &&
     selectedEl &&
     selectedRect &&
     selectedRect.width > 0 &&
     selectedRect.height > 0;
+
+  const showSwapContainer =
+    activeTool === 'swap' &&
+    swapContainerRect &&
+    swapContainerRect.width > 0 &&
+    swapContainerRect.height > 0;
 
   const showHandles = Boolean(showSelection && activeTool === 'resize');
   const barBelow = selectedRect ? selectedRect.top < 34 : false;
 
   return (
     <>
+      {showSwapContainer && swapContainerRect && (
+        <div
+          className="wl-swap-container-box"
+          data-testid="wl-swap-container-box"
+          style={{
+            top: `${swapContainerRect.top}px`,
+            left: `${swapContainerRect.left}px`,
+            width: `${swapContainerRect.width}px`,
+            height: `${swapContainerRect.height}px`,
+          }}
+        />
+      )}
+
       {showHover && hoveredEl && hoveredRect && (
         <div
-          className="wl-hover-box"
+          className={`wl-hover-box${activeTool === 'swap' ? ' swap' : ''}`}
           data-testid="wl-hover-box"
           style={{
             top: `${hoveredRect.top}px`,
@@ -75,6 +100,7 @@ export const Overlays: React.FC<OverlaysProps> = ({
           }}
         >
           <div className="wl-hover-tag">
+            {activeTool === 'swap' ? '⇄ Swap · ' : ''}
             {getElementLabel(hoveredEl)} · {Math.round(hoveredRect.width)}×
             {Math.round(hoveredRect.height)}
           </div>

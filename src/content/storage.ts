@@ -81,5 +81,6 @@ export function createEmptyCustomization(
     savedAt: 0,
     themePreset: 'none',
     elements: {},
+    swaps: {},
   };
 }

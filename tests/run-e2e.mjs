@@ -130,7 +130,7 @@ async function main() {
     record('Initial state has no active editing tool and leaves page normal', true);
 
     // ISSUE 2 CHECK 2: Activate and deactivate EVERY tool by clicking twice
-    for (const toolId of ['select', 'move', 'resize', 'hide', 'style', 'inspector']) {
+    for (const toolId of ['select', 'move', 'resize', 'swap', 'hide', 'style', 'inspector']) {
       const btn = page.locator(`[data-testid="wl-btn-${toolId}"]`);
       await btn.click();
       assert.equal(await btn.getAttribute('aria-pressed'), 'true', `${toolId} should activate`);
@@ -147,7 +147,7 @@ async function main() {
         'Zero tools active after toggle off'
       );
     }
-    record('Every tool (select, move, resize, hide, style, inspector) toggles on/off cleanly', true);
+    record('Every tool (select, move, resize, swap, hide, style, inspector) toggles on/off cleanly', true);
 
     // Switching directly between tools & Keyboard Shortcut Active-State synchronization
     await page.locator('[data-testid="wl-btn-select"]').click();
@@ -163,6 +163,7 @@ async function main() {
     for (const [key, expectedId] of [
       ['2', 'move'],
       ['3', 'resize'],
+      ['w', 'swap'],
       ['h', 'hide'],
       ['s', 'style'],
       ['i', 'inspector'],
@@ -1063,6 +1064,209 @@ async function main() {
     await page.locator('[data-testid="wl-inspector-close"]').click();
     await page.locator('[data-testid="wl-inspector-panel"]').waitFor({ state: 'hidden', timeout: 3000 });
     record('Smooth modal open and close transitions complete cleanly', true);
+
+    // =========================================================================
+    // TEST SUITE 5: Swap Tool (Powered by Swapy) — All 11 Acceptance Criteria
+    // =========================================================================
+    // 1. Product cards on ecommerce.html: hover, drag state, drop indicator, swap, identity & listeners
+    const ecomUrl = `${baseUrl}/ecommerce.html`;
+    await page.goto(ecomUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(350);
+    await activateWebLego(sw, ecomUrl);
+    await toolbar.waitFor({ state: 'visible' });
+
+    // Record DOM identity of #product-1 and attach a custom listener before swapping
+    await page.evaluate(() => {
+      const p1 = document.getElementById('product-1');
+      window.__swapTestP1Ref = p1;
+      window.__swapCustomListenerHits = 0;
+      p1.addEventListener('click', () => {
+        window.__swapCustomListenerHits += 1;
+      });
+    });
+
+    await page.locator('[data-testid="wl-btn-swap"]').click();
+    assert.equal(await page.locator('[data-testid="wl-btn-swap"]').getAttribute('aria-pressed'), 'true');
+
+    // Non-swappable promo banner must NOT activate Swapy indiscriminately
+    const promoBox = await page.locator('#promo-banner').boundingBox();
+    assert(promoBox);
+    await page.mouse.move(promoBox.x + 20, promoBox.y + 15);
+    await page.waitForTimeout(80);
+    assert.equal(await page.locator('[data-testid="wl-swap-container-box"]').count(), 0);
+
+    // Hover #product-1 -> hover & container overlays appear
+    const p1Before = await page.locator('#product-1').boundingBox();
+    const p3Before = await page.locator('#product-3').boundingBox();
+    assert(p1Before && p3Before);
+    await page.mouse.move(p1Before.x + p1Before.width / 2, p1Before.y + 40);
+    await page.locator('[data-testid="wl-hover-box"].swap').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-swap-container-box"]').waitFor({ state: 'visible' });
+
+    // Clicking button inside swappable card while Swap active must NOT fire host onclick
+    await page.locator('#buy-1').click();
+    assert.equal(await page.locator('#cart-count').innerText(), 'Cart: 0');
+
+    // Drag #product-1 toward #product-3 -> check drag state & drop-target indicator mid-drag
+    await page.mouse.move(p1Before.x + p1Before.width / 2, p1Before.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(p3Before.x + p3Before.width / 2, p3Before.y + 40, { steps: 10 });
+    await page.waitForTimeout(80);
+
+    const midDragState = await page.evaluate(() => ({
+      dragging: document.getElementById('product-1')?.hasAttribute('data-swapy-dragging') ?? false,
+      highlightedCount: document.querySelectorAll('[data-swapy-highlighted]').length,
+      highlightedContainsP3: Boolean(
+        document.getElementById('product-3')?.parentElement?.hasAttribute('data-swapy-highlighted')
+      ),
+    }));
+    assert.equal(midDragState.dragging, true, 'Dragged card must have data-swapy-dragging');
+    assert.equal(midDragState.highlightedCount, 1, 'Drop target slot must be highlighted');
+    assert.equal(midDragState.highlightedContainsP3, true, 'Target slot for #product-3 must be highlighted');
+
+    // Drop -> Swapy animates exchange and clears transform on completion
+    await page.mouse.up();
+    await page.waitForTimeout(450);
+
+    const afterSwapEcom = await page.evaluate(() => {
+      const grid = document.getElementById('product-grid');
+      const ids = Array.from(grid.querySelectorAll('.product-card')).map((el) => el.id);
+      const p1 = document.getElementById('product-1');
+      const p3 = document.getElementById('product-3');
+      return {
+        ids,
+        sameIdentity: p1 === window.__swapTestP1Ref,
+        p1Transform: p1.style.transform,
+        p1X: p1.getBoundingClientRect().x,
+        p3X: p3.getBoundingClientRect().x,
+      };
+    });
+    assert.deepEqual(afterSwapEcom.ids, ['product-3', 'product-2', 'product-1']);
+    assert.equal(afterSwapEcom.sameIdentity, true, 'Original DOM identity must be preserved (no cloning)');
+    assert.equal(afterSwapEcom.p1Transform, '', 'Swapy FLIP transform should finish cleanly');
+    assert(afterSwapEcom.p3X < afterSwapEcom.p1X, 'Visual X positions must reflect swapped layout');
+    record('Swap exchanges sibling product cards with drag/drop indicators, animation & preserved identity', true);
+
+    // Undo & Redo + Save & Refresh persistence + Reset + Cleanup on deactivate
+    await page.locator('[data-testid="wl-btn-undo"]').click();
+    assert.deepEqual(
+      await page.evaluate(() =>
+        Array.from(document.querySelectorAll('#product-grid .product-card')).map((el) => el.id)
+      ),
+      ['product-1', 'product-2', 'product-3']
+    );
+    await page.locator('[data-testid="wl-btn-redo"]').click();
+    assert.deepEqual(
+      await page.evaluate(() =>
+        Array.from(document.querySelectorAll('#product-grid .product-card')).map((el) => el.id)
+      ),
+      ['product-3', 'product-2', 'product-1']
+    );
+
+    // Deactivate Swap -> verify temporary slots/attributes/styles cleaned up & host listener works
+    await page.locator('[data-testid="wl-btn-swap"]').click();
+    assert.equal(await page.locator('[data-testid="wl-btn-swap"]').getAttribute('aria-pressed'), 'false');
+    const cleanupCheck = await page.evaluate(() => ({
+      slots: document.querySelectorAll('[data-swapy-slot], [data-web-lego-swap-slot]').length,
+      items: document.querySelectorAll('[data-swapy-item], [data-web-lego-swap-item]').length,
+      swapStyle: document.getElementById('web-lego-swap-style') !== null,
+    }));
+    assert.deepEqual(cleanupCheck, { slots: 0, items: 0, swapStyle: false });
+
+    await page.locator('#buy-1').click();
+    assert.equal(await page.locator('#cart-count').innerText(), 'Cart: 1');
+    assert.equal(await page.evaluate(() => window.__swapCustomListenerHits), 1);
+    record('Swap Undo/Redo, cleanup on deactivate, and event listener preservation verified', true);
+
+    // Save & Reload persistence on ecommerce.html
+    await page.locator('[data-testid="wl-btn-save"]').click();
+    await page.locator('[data-testid="wl-saved-dot"]').waitFor({ state: 'visible' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(400);
+    assert.deepEqual(
+      await page.evaluate(() =>
+        Array.from(document.querySelectorAll('#product-grid .product-card')).map((el) => el.id)
+      ),
+      ['product-3', 'product-2', 'product-1']
+    );
+
+    // Reset Page restores original card order
+    await activateWebLego(sw, ecomUrl);
+    await toolbar.waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-btn-settings"]').click();
+    await page.locator('[data-testid="wl-reset-page"]').click();
+    await page.waitForTimeout(200);
+    assert.deepEqual(
+      await page.evaluate(() =>
+        Array.from(document.querySelectorAll('#product-grid .product-card')).map((el) => el.id)
+      ),
+      ['product-1', 'product-2', 'product-3']
+    );
+    await page.locator('[data-testid="wl-settings-close"]').click();
+    record('Saved Swap arrangement survives refresh and Reset restores original order', true);
+
+    // 2. Flexbox children swap + form state preservation on article.html
+    await page.goto(articleUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(350);
+    // Check #agree-checkbox BEFORE activating Swap so form state must survive swap
+    await page.locator('#agree-checkbox').click();
+    assert.equal(await page.locator('#agree-checkbox').isChecked(), true);
+
+    await activateWebLego(sw, articleUrl);
+    await toolbar.waitFor({ state: 'visible' });
+    await page.keyboard.press('w');
+    assert.equal(await page.locator('[data-testid="wl-btn-swap"]').getAttribute('aria-pressed'), 'true');
+
+    const videoBox = await page.locator('#sample-video').boundingBox();
+    const labelBox = await page.locator('#checkbox-label').boundingBox();
+    assert(videoBox && labelBox);
+    await page.mouse.move(videoBox.x + 40, videoBox.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(labelBox.x + labelBox.width / 2, labelBox.y + labelBox.height / 2, {
+      steps: 8,
+    });
+    await page.mouse.up();
+    await page.waitForTimeout(420);
+
+    const flexAfterSwap = await page.evaluate(() => {
+      const row = document.querySelector('.media-row');
+      const ids = Array.from(row.querySelectorAll('[id]')).map((el) => el.id);
+      return {
+        firstTwo: ids.slice(0, 2),
+        checked: document.getElementById('agree-checkbox').checked,
+        videoBorderRadius: document.getElementById('sample-video').style.borderRadius,
+      };
+    });
+    assert.deepEqual(flexAfterSwap.firstTwo, ['checkbox-label', 'agree-checkbox']);
+    assert.equal(flexAfterSwap.checked, true, 'Checkbox state must stay intact after swap');
+    assert.equal(flexAfterSwap.videoBorderRadius, '8px', 'Pre-existing inline styles must stay intact');
+
+    await page.keyboard.press('w'); // deactivate Swap
+    await page.locator('#agree-checkbox').click();
+    assert.equal(await page.locator('#agree-checkbox').isChecked(), false);
+    record('Swap exchanges flexbox children while preserving form values & inline styles', true);
+
+    // 3. Grid items swap + existing tools remain functional on dashboard.html
+    await page.goto(dashUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(350);
+    await activateWebLego(sw, dashUrl);
+    await toolbar.waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-btn-swap"]').click();
+
+    const m1Box = await page.locator('#metric-users').boundingBox();
+    const m3Box = await page.locator('#metric-uptime').boundingBox();
+    assert(m1Box && m3Box);
+    await page.mouse.move(m1Box.x + m1Box.width / 2, m1Box.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(m3Box.x + m3Box.width / 2, m3Box.y + 30, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(420);
+
+    const gridOrder = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.metrics-row .metric-card')).map((el) => el.id)
+    );
+    assert.deepEqual(gridOrder, ['metric-uptime', 'metric-latency', 'metric-users']);
+    record('Swap exchanges CSS Grid dashboard cards accurately', true);
 
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);

@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ActiveTool,
+  ContainerOrderEdit,
   EditingTool,
   ElementEdit,
+  ElementFingerprint,
   PageCustomization,
   ResizeDirection,
   StyleOverrides,
@@ -33,12 +35,14 @@ import {
   loadPageCustomization,
   savePageCustomization,
 } from './storage';
+import { isIdentityOrder, SwapManager } from './swap';
 import { applyThemePreset } from './themes';
 
 interface WebLegoAppProps {
   active: boolean;
   onClose: () => void;
   editor: PageEditorEngine;
+  swapManager: SwapManager;
   initialData: PageCustomization | null;
   initialUnresolvedCount: number;
 }
@@ -68,6 +72,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   active,
   onClose,
   editor,
+  swapManager,
   initialData,
   initialUnresolvedCount,
 }) => {
@@ -77,6 +82,9 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
   const [elements, setElements] = useState<Record<string, ElementEdit>>(
     () => initialData?.elements ?? {}
+  );
+  const [swaps, setSwaps] = useState<Record<string, ContainerOrderEdit>>(
+    () => initialData?.swaps ?? {}
   );
   const [themePreset, setThemePreset] = useState<ThemePresetId>(
     () => initialData?.themePreset ?? 'none'
@@ -93,6 +101,8 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   const [hoveredRect, setHoveredRect] = useState<RectBox | null>(null);
   const [selectedEl, setSelectedEl] = useState<HTMLElement | null>(null);
   const [selectedRect, setSelectedRect] = useState<RectBox | null>(null);
+  const [swapContainerRect, setSwapContainerRect] = useState<RectBox | null>(null);
+  const [isSwapping, setIsSwapping] = useState(false);
   const [liveBadge, setLiveBadge] = useState<{
     text: string;
     x: number;
@@ -125,6 +135,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     activeTool,
     selectedEl,
     elements,
+    swaps,
     themePreset,
     settingsOpen,
   });
@@ -133,6 +144,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     activeTool,
     selectedEl,
     elements,
+    swaps,
     themePreset,
     settingsOpen,
   };
@@ -157,24 +169,44 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     editor.syncPromotedPositions();
     const sel = stateRef.current.selectedEl;
     const hov = hoveredEl;
+    const swapContainer = swapManager.getActiveContainer();
     setSelectedRect(sel && sel.isConnected ? getBox(sel) : null);
     setHoveredRect(hov && hov.isConnected ? getBox(hov) : null);
-  }, [editor, hoveredEl]);
+    setSwapContainerRect(
+      stateRef.current.activeTool === 'swap' && swapContainer && swapContainer.isConnected
+        ? getBox(swapContainer)
+        : null
+    );
+  }, [editor, hoveredEl, swapManager]);
 
   // Reset tool state, default toolbar position, and transient overlays when closed
   useEffect(() => {
     if (!active) {
+      swapManager.deactivate();
       setActiveTool(null);
       setHoveredEl(null);
       setHoveredRect(null);
       setSelectedEl(null);
       setSelectedRect(null);
+      setSwapContainerRect(null);
+      setIsSwapping(false);
       setSettingsOpen(false);
       setToolbarPos(null);
       setLiveBadge(null);
       inspectorSessionBaselineRef.current = {};
     }
-  }, [active]);
+  }, [active, swapManager]);
+
+  // Manage Swap engine activation/cleanup when switching tools
+  useEffect(() => {
+    if (!active || activeTool !== 'swap') {
+      swapManager.deactivate();
+      setSwapContainerRect(null);
+      setIsSwapping(false);
+    } else {
+      swapManager.injectSwapStyles();
+    }
+  }, [active, activeTool, swapManager]);
 
   // Clear hover outlines when no editing tool is active
   useEffect(() => {
@@ -188,6 +220,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   useEffect(() => {
     if (!initialData) return;
     setElements(initialData.elements);
+    setSwaps(initialData.swaps ?? {});
     setThemePreset(initialData.themePreset);
     setSavedAt(initialData.savedAt);
     setUnresolvedCount(initialUnresolvedCount);
@@ -213,25 +246,47 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     };
   }, [active, refreshRects]);
 
-  // Helper to commit a new elements/theme snapshot with undo support
+  // Helper to clone the complete current page snapshot (elements + swaps + theme)
+  const snapshotCurrent = useCallback(
+    (): EditSnapshot =>
+      cloneSnapshot({
+        elements: stateRef.current.elements,
+        swaps: stateRef.current.swaps,
+        themePreset: stateRef.current.themePreset,
+      }),
+    []
+  );
+
+  // Helper to commit a new elements/swaps/theme snapshot with undo support
   const applySnapshot = useCallback(
-    (next: EditSnapshot, recordHistory = true, coalesceKey?: string) => {
+    (
+      next: EditSnapshot,
+      recordHistory = true,
+      coalesceKey?: string,
+      skipEditorReconcile = false
+    ) => {
       if (recordHistory) {
         historyRef.current.push(
           {
             elements: stateRef.current.elements,
+            swaps: stateRef.current.swaps,
             themePreset: stateRef.current.themePreset,
           },
           coalesceKey
         );
       }
 
-      const { unresolvedKeys } = editor.reconcileAll(next.elements);
+      const nextSwaps = next.swaps ?? {};
+      const elRes = skipEditorReconcile
+        ? { unresolvedKeys: [] }
+        : editor.reconcileAll(next.elements);
+      const swapRes = swapManager.reconcileSwaps(nextSwaps);
       applyThemePreset(next.themePreset);
 
       setElements(next.elements);
+      setSwaps(nextSwaps);
       setThemePreset(next.themePreset);
-      setUnresolvedCount(unresolvedKeys.length);
+      setUnresolvedCount(elRes.unresolvedKeys.length + swapRes.unresolvedKeys.length);
       setIsDirty(true);
       syncHistoryFlags();
 
@@ -245,7 +300,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
         }
       });
     },
-    [editor, syncHistoryFlags]
+    [editor, swapManager, syncHistoryFlags]
   );
 
   // Start overlay-based unclipped Move drag on an element
@@ -253,10 +308,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     (el: HTMLElement, startEvt: PointerEvent) => {
       isInteractingRef.current = true;
       const { key, fingerprint } = editor.getOrRegisterElement(el);
-      const currentSnapshot: EditSnapshot = cloneSnapshot({
-        elements: stateRef.current.elements,
-        themePreset: stateRef.current.themePreset,
-      });
+      const currentSnapshot = snapshotCurrent();
 
       const existingEdit: ElementEdit = currentSnapshot.elements[key]
         ? {
@@ -330,7 +382,11 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
             nextElements[key] = updatedEdit;
           }
           applySnapshot(
-            { elements: nextElements, themePreset: currentSnapshot.themePreset },
+            {
+              elements: nextElements,
+              swaps: currentSnapshot.swaps,
+              themePreset: currentSnapshot.themePreset,
+            },
             true
           );
         } else {
@@ -360,10 +416,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       const touchesHeight = dir.includes('n') || dir.includes('s');
 
       const { key, fingerprint } = editor.getOrRegisterElement(el);
-      const currentSnapshot: EditSnapshot = cloneSnapshot({
-        elements: stateRef.current.elements,
-        themePreset: stateRef.current.themePreset,
-      });
+      const currentSnapshot = snapshotCurrent();
 
       const existingEdit: ElementEdit = currentSnapshot.elements[key]
         ? {
@@ -477,7 +530,11 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
             },
           };
           applySnapshot(
-            { elements: nextElements, themePreset: currentSnapshot.themePreset },
+            {
+              elements: nextElements,
+              swaps: currentSnapshot.swaps,
+              themePreset: currentSnapshot.themePreset,
+            },
             true
           );
         }
@@ -493,10 +550,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   const hideElement = useCallback(
     (el: HTMLElement) => {
       const { key, fingerprint } = editor.getOrRegisterElement(el);
-      const next = cloneSnapshot({
-        elements: stateRef.current.elements,
-        themePreset: stateRef.current.themePreset,
-      });
+      const next = snapshotCurrent();
       const prevEdit = next.elements[key] ?? {
         key,
         fingerprint,
@@ -518,13 +572,62 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     [applySnapshot, editor, showToast]
   );
 
+  const handleSwapCommitted = useCallback(
+    (containerKey: string, fingerprint: ElementFingerprint, order: number[]) => {
+      const next = snapshotCurrent();
+      const nextSwaps = { ...(next.swaps ?? {}) };
+      if (isIdentityOrder(order)) {
+        delete nextSwaps[containerKey];
+      } else {
+        nextSwaps[containerKey] = { key: containerKey, fingerprint, order };
+      }
+      next.swaps = nextSwaps;
+      applySnapshot(next, true, undefined, true);
+      showToast('Swapped elements');
+    },
+    [applySnapshot, showToast]
+  );
+
+  const handleSwapAnimationSettled = useCallback(() => {
+    editor.reconcileAll(stateRef.current.elements);
+    refreshRects();
+  }, [editor, refreshRects]);
+
   // Capture-phase host interaction guard & tool event listeners
   // Only active when Web Lego is open AND an editing tool is active (activeTool !== null)
   useEffect(() => {
     if (!active || activeTool === null) return;
 
+    const swapCallbacks = {
+      onSwapStart: () => setIsSwapping(true),
+      onSwapCommitted: handleSwapCommitted,
+      onSwapEnd: () => setIsSwapping(false),
+      onAnimationSettled: handleSwapAnimationSettled,
+    };
+
     const handlePointerMove = (e: PointerEvent) => {
       if (isInteractingRef.current) return;
+      if (stateRef.current.activeTool === 'swap') {
+        if (swapManager.isActiveDragging()) return;
+        if (isExtensionUI(e.target)) {
+          setHoveredEl(null);
+          setHoveredRect(null);
+          return;
+        }
+        const target = swapManager.findSwappableTarget(e.target);
+        if (target) {
+          swapManager.activateContainer(target.container, swapCallbacks);
+          setHoveredEl(target.item);
+          setHoveredRect(getBox(target.item));
+          setSwapContainerRect(getBox(target.container));
+        } else {
+          setHoveredEl(null);
+          setHoveredRect(null);
+          setSwapContainerRect(null);
+        }
+        return;
+      }
+
       if (isExtensionUI(e.target)) {
         setHoveredEl(null);
         setHoveredRect(null);
@@ -540,9 +643,6 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       if (isExtensionUI(e.target)) return;
 
       suppressNextClickRef.current = false;
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
 
       const rawTarget = e.target instanceof Element ? e.target : null;
       const media = rawTarget?.closest('video, audio');
@@ -550,6 +650,20 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
         pausedMediaGuardRef.current.add(media);
         window.setTimeout(() => pausedMediaGuardRef.current.delete(media), 350);
       }
+
+      if (stateRef.current.activeTool === 'swap') {
+        e.preventDefault();
+        const target = swapManager.findSwappableTarget(e.target);
+        if (target) {
+          swapManager.activateContainer(target.container, swapCallbacks);
+          setSwapContainerRect(getBox(target.container));
+        }
+        return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
 
       const el = normalizeTargetElement(e.target);
       if (!el) {
@@ -574,6 +688,9 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
     const blockHostEvent = (e: Event) => {
       if (isExtensionUI(e.target)) return;
+      if (stateRef.current.activeTool === 'swap' && e.type === 'pointerup') {
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
@@ -632,6 +749,10 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
         return;
       }
 
+      if (stateRef.current.activeTool === 'swap') {
+        return;
+      }
+
       if (stateRef.current.activeTool === 'hide') {
         pendingHideTargetRef.current = null;
         hideElement(el);
@@ -665,7 +786,15 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       document.removeEventListener('click', handleClick, true);
       document.removeEventListener('play', handleMediaPlayGuard, true);
     };
-  }, [active, activeTool, hideElement, startMoveDrag]);
+  }, [
+    active,
+    activeTool,
+    handleSwapAnimationSettled,
+    handleSwapCommitted,
+    hideElement,
+    startMoveDrag,
+    swapManager,
+  ]);
 
   // Unified toggleable tool selector
   const handleSelectTool = useCallback((tool: EditingTool) => {
@@ -686,10 +815,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
   const handleRestoreHiddenElement = useCallback(
     (key: string) => {
-      const next = cloneSnapshot({
-        elements: stateRef.current.elements,
-        themePreset: stateRef.current.themePreset,
-      });
+      const next = snapshotCurrent();
       const existing = next.elements[key];
       if (!existing) return;
       const updated: ElementEdit = { ...existing, hidden: false };
@@ -710,10 +836,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   );
 
   const handleRestoreAllHidden = useCallback(() => {
-    const next = cloneSnapshot({
-      elements: stateRef.current.elements,
-      themePreset: stateRef.current.themePreset,
-    });
+    const next = snapshotCurrent();
     let restored = 0;
     for (const [key, item] of Object.entries(next.elements)) {
       if (item.hidden) {
@@ -737,10 +860,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       const el = stateRef.current.selectedEl;
       if (!el) return;
       const { key, fingerprint } = editor.getOrRegisterElement(el);
-      const next = cloneSnapshot({
-        elements: stateRef.current.elements,
-        themePreset: stateRef.current.themePreset,
-      });
+      const next = snapshotCurrent();
       const existing = next.elements[key] ?? {
         key,
         fingerprint,
@@ -773,10 +893,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     if (!el) return;
     const key = editor.getKeyForElement(el);
     if (!key || !stateRef.current.elements[key]) return;
-    const next = cloneSnapshot({
-      elements: stateRef.current.elements,
-      themePreset: stateRef.current.themePreset,
-    });
+    const next = snapshotCurrent();
     const updated: ElementEdit = {
       ...next.elements[key],
       styles: {},
@@ -797,10 +914,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       const el = stateRef.current.selectedEl;
       if (!el) return;
       const { key, fingerprint } = editor.getOrRegisterElement(el);
-      const next = cloneSnapshot({
-        elements: stateRef.current.elements,
-        themePreset: stateRef.current.themePreset,
-      });
+      const next = snapshotCurrent();
       const existing = next.elements[key] ?? {
         key,
         fingerprint,
@@ -843,10 +957,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     const baseline = inspectorSessionBaselineRef.current[key];
     if (!baseline) return;
 
-    const next = cloneSnapshot({
-      elements: stateRef.current.elements,
-      themePreset: stateRef.current.themePreset,
-    });
+    const next = snapshotCurrent();
     const existing = next.elements[key];
     if (!existing) return;
 
@@ -877,32 +988,27 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       editor.restoreElementToBaseline(el);
       return;
     }
-    const next = cloneSnapshot({
-      elements: stateRef.current.elements,
-      themePreset: stateRef.current.themePreset,
-    });
+    const next = snapshotCurrent();
     delete next.elements[key];
     applySnapshot(next, true);
     showToast('Element reset to original');
-  }, [applySnapshot, editor, showToast]);
+  }, [applySnapshot, editor, showToast, snapshotCurrent]);
 
   const handleSelectTheme = useCallback(
     (preset: ThemePresetId) => {
       if (stateRef.current.themePreset === preset) return;
-      const next = cloneSnapshot({
-        elements: stateRef.current.elements,
-        themePreset: stateRef.current.themePreset,
-      });
+      const next = snapshotCurrent();
       next.themePreset = preset;
       applySnapshot(next, true);
       showToast(preset === 'none' ? 'Theme removed' : `Theme: ${preset}`);
     },
-    [applySnapshot, showToast]
+    [applySnapshot, showToast, snapshotCurrent]
   );
 
   const handleUndo = useCallback(() => {
     const prev = historyRef.current.undo({
       elements: stateRef.current.elements,
+      swaps: stateRef.current.swaps,
       themePreset: stateRef.current.themePreset,
     });
     if (!prev) return;
@@ -913,6 +1019,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   const handleRedo = useCallback(() => {
     const next = historyRef.current.redo({
       elements: stateRef.current.elements,
+      swaps: stateRef.current.swaps,
       themePreset: stateRef.current.themePreset,
     });
     if (!next) return;
@@ -925,10 +1032,12 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       ...createEmptyCustomization(pageKey),
       themePreset: stateRef.current.themePreset,
       elements: stateRef.current.elements,
+      swaps: stateRef.current.swaps,
       savedAt: Date.now(),
     };
     const hasAnything =
       Object.keys(customization.elements).length > 0 ||
+      Object.keys(customization.swaps ?? {}).length > 0 ||
       customization.themePreset !== 'none';
 
     const ok = hasAnything
@@ -946,6 +1055,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
   }, [pageKey, showToast]);
 
   const handleResetPage = useCallback(async () => {
+    swapManager.resetAllSwaps();
     editor.resetAllTracked();
     applyThemePreset('none');
     historyRef.current.clear();
@@ -953,15 +1063,17 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     await clearPageCustomization(pageKey);
 
     setElements({});
+    setSwaps({});
     setThemePreset('none');
     setSavedAt(0);
     setIsDirty(false);
     setUnresolvedCount(0);
     setSelectedEl(null);
     setSelectedRect(null);
+    setSwapContainerRect(null);
     syncHistoryFlags();
     showToast('Page restored to original');
-  }, [editor, pageKey, showToast, syncHistoryFlags]);
+  }, [editor, pageKey, showToast, swapManager, syncHistoryFlags]);
 
   const handleSelectParent = useCallback(() => {
     const el = stateRef.current.selectedEl;
@@ -995,10 +1107,24 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
         e.stopPropagation();
       }
 
+      const nonTextInputTypes = new Set([
+        'checkbox',
+        'radio',
+        'button',
+        'submit',
+        'reset',
+        'file',
+        'image',
+        'range',
+        'color',
+      ]);
+      const isTextInput =
+        target instanceof HTMLInputElement &&
+        !nonTextInputTypes.has((target.type || 'text').toLowerCase());
       const inEditableHost =
         target &&
         !inExtension &&
-        (target.tagName === 'INPUT' ||
+        (isTextInput ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
@@ -1090,6 +1216,10 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           clearShadowFocus();
           handleSelectTool('inspector');
           break;
+        case 'w':
+          clearShadowFocus();
+          handleSelectTool('swap');
+          break;
       }
     };
 
@@ -1128,6 +1258,8 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           hoveredRect={hoveredRect}
           selectedEl={selectedEl}
           selectedRect={selectedRect}
+          swapContainerRect={swapContainerRect}
+          isSwapping={isSwapping}
           canSelectParent={canSelectParent}
           onSelectParent={handleSelectParent}
           activeTool={activeTool}
@@ -1177,7 +1309,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           <SettingsPanel
             key="wl-settings-panel"
             pageKey={pageKey}
-            editedCount={Object.keys(elements).length}
+            editedCount={Object.keys(elements).length + Object.keys(swaps).length}
             hiddenElements={hiddenElements}
             themePreset={themePreset}
             hasSelection={Boolean(selectedEl)}

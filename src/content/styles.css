@@ -34,6 +34,22 @@
   transition: top 40ms linear, left 40ms linear, width 40ms linear, height 40ms linear;
 }
 
+.wl-hover-box.swap {
+  border: 2px solid #0099ff;
+  background: rgba(0, 153, 255, 0.08);
+  border-radius: 8px;
+}
+
+.wl-swap-container-box {
+  position: fixed;
+  pointer-events: none;
+  border: 1.5px dashed rgba(0, 153, 255, 0.45);
+  background: rgba(0, 153, 255, 0.025);
+  border-radius: 10px;
+  z-index: 9;
+  transition: top 50ms linear, left 50ms linear, width 50ms linear, height 50ms linear;
+}
+
 .wl-hover-tag {
   position: absolute;
   left: 0;

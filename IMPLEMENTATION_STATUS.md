@@ -2,8 +2,8 @@
 
 **Tagline:** The internet is your canvas. Build the web your way.  
 **Last Updated:** 2026-12-13  
-**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 709.11 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
-**E2E Verification:** `npm run test:e2e` — **45/45 checks passed** in Chromium with unpacked extension loaded
+**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 745.96 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
+**E2E Verification:** `npm run test:e2e` — **50/50 checks passed** in Chromium with unpacked extension loaded
 
 ---
 
@@ -77,6 +77,7 @@
 | ID | Feature | Status | Notes |
 |---|---|---|---|
 | F.1 | CSS Inspector & Live CSS Playground (`inspector` tool, `I` shortcut) | VERIFIED | Shadow DOM Notion-dark inspector with element metadata, `::before`/`::after` pseudo-element support, inherited detection, 8 expandable CSS categories, live property search, `Experiments` inline editing with `CSS.supports()` validation, original vs. modified diffing, individual reset, `Discard All`, `Reset`, `Save` persistence, Undo/Redo, and responsive viewport-safe placement |
+| F.2 | Swap Tool (`swap` tool, `W` shortcut, powered by Swapy) | VERIFIED | Sibling-container compatibility detection, temporary non-destructive slot shells (`createSwapy` with `swapMode: 'drop'` & FLIP animation), hover/container/drag/drop-target overlays, live DOM node identity & listener/form/inline-style preservation, clean deactivation teardown, Undo/Redo, `Save`/reload persistence, and `Reset` |
 
 ---
 
@@ -88,7 +89,7 @@ Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` acros
 |---|---|---|
 | 1 | Extension loads & service worker starts | PASS |
 | 2 | Initial state has no active editing tool and leaves page normal | PASS |
-| 3 | Every tool (`select`, `move`, `resize`, `hide`, `style`, `inspector`) toggles on/off cleanly | PASS |
+| 3 | Every tool (`select`, `move`, `resize`, `swap`, `hide`, `style`, `inspector`) toggles on/off cleanly | PASS |
 | 4 | Switching directly between tools (mouse & keyboard) highlights only active tool | PASS |
 | 5 | Hover-reveal Move ear, macOS uplift animation, dimensions & Geist Font System verified | PASS |
 | 6 | Shadow DOM isolates toolbar from host CSS | PASS |
@@ -130,7 +131,12 @@ Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` acros
 | 42 | CSS Inspector never inspects its own Shadow DOM UI | PASS |
 | 43 | CSS Inspector panel remains responsive within viewport bounds | PASS |
 | 44 | Smooth modal open and close transitions complete cleanly | PASS |
-| 45 | Zero console/page errors across all 3 pages | PASS |
+| 45 | Swap exchanges sibling product cards with drag/drop indicators, animation & preserved identity | PASS |
+| 46 | Swap Undo/Redo, cleanup on deactivate, and event listener preservation verified | PASS |
+| 47 | Saved Swap arrangement survives refresh and Reset restores original order | PASS |
+| 48 | Swap exchanges flexbox children while preserving form values & inline styles | PASS |
+| 49 | Swap exchanges CSS Grid dashboard cards accurately | PASS |
+| 50 | Zero console/page errors across all 3 pages | PASS |
 
 ---
 

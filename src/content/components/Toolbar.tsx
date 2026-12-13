@@ -21,6 +21,7 @@ import {
   SelectIcon,
   SettingsGearIcon,
   StyleIcon,
+  SwapIcon,
   UndoIcon,
 } from './ToolbarIcons';
 
@@ -320,6 +321,20 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onClick={() => onSelectTool('resize')}
           >
             <ResizeIcon size={18} />
+          </ToolButton>
+
+          <ToolButton
+            id="swap"
+            label="Swap Elements"
+            shortcut="W"
+            active={activeTool === 'swap'}
+            tooltipBelow={tooltipBelow}
+            mouseX={mouseX}
+            reducedMotion={prefersReducedMotion}
+            onMouseEnterExtra={() => setRightZoneHovered(false)}
+            onClick={() => onSelectTool('swap')}
+          >
+            <SwapIcon size={18} />
           </ToolButton>
 
           <div className="wl-sep" />

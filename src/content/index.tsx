@@ -7,6 +7,7 @@ import { ExtensionMessage, PageCustomization } from '../shared/types';
 import { PageEditorEngine } from './editor';
 import { loadPageCustomization, getPageKey } from './storage';
 import stylesCss from './styles.css?inline';
+import { SwapManager } from './swap';
 import { applyThemePreset } from './themes';
 import { WebLegoApp } from './WebLegoApp';
 
@@ -20,6 +21,7 @@ declare global {
 class WebLegoHost {
   private active = false;
   private editor = new PageEditorEngine();
+  private swapManager = new SwapManager(this.editor);
   private rootHost: HTMLDivElement | null = null;
   private reactRoot: ReactDOM.Root | null = null;
   private initialData: PageCustomization | null = null;
@@ -28,6 +30,10 @@ class WebLegoHost {
   async init(): Promise<void> {
     if (window.__WEB_LEGO_MOUNTED__) return;
     window.__WEB_LEGO_MOUNTED__ = true;
+
+    window.addEventListener('pagehide', () => {
+      this.swapManager.deactivate();
+    });
 
     await this.restoreSavedCustomization();
 
@@ -81,20 +87,30 @@ class WebLegoHost {
     this.initialData = saved;
     applyThemePreset(saved.themePreset);
     const { unresolvedKeys } = this.editor.reconcileAll(saved.elements);
-    this.initialUnresolvedCount = unresolvedKeys.length;
+    const swapRes = this.swapManager.reconcileSwaps(saved.swaps ?? {});
+    this.initialUnresolvedCount = unresolvedKeys.length + swapRes.unresolvedKeys.length;
 
     // If dynamic content renders slightly after document_idle, retry unresolved keys briefly
-    if (unresolvedKeys.length > 0) {
-      let pending = unresolvedKeys;
+    if (unresolvedKeys.length > 0 || swapRes.unresolvedKeys.length > 0) {
+      let pendingElements = unresolvedKeys;
+      let pendingSwaps = swapRes.unresolvedKeys;
       const observer = new MutationObserver(() => {
-        const subset: typeof saved.elements = {};
-        for (const k of pending) {
-          if (saved.elements[k]) subset[k] = saved.elements[k];
+        if (pendingElements.length > 0) {
+          const subset: typeof saved.elements = {};
+          for (const k of pendingElements) {
+            if (saved.elements[k]) subset[k] = saved.elements[k];
+          }
+          pendingElements = this.editor.reconcileAll(subset).unresolvedKeys;
         }
-        const res = this.editor.reconcileAll(subset);
-        pending = res.unresolvedKeys;
-        this.initialUnresolvedCount = pending.length;
-        if (pending.length === 0) {
+        if (pendingSwaps.length > 0 && saved.swaps) {
+          const swapSubset: NonNullable<typeof saved.swaps> = {};
+          for (const k of pendingSwaps) {
+            if (saved.swaps[k]) swapSubset[k] = saved.swaps[k];
+          }
+          pendingSwaps = this.swapManager.reconcileSwaps(swapSubset).unresolvedKeys;
+        }
+        this.initialUnresolvedCount = pendingElements.length + pendingSwaps.length;
+        if (this.initialUnresolvedCount === 0) {
           observer.disconnect();
         }
       });
@@ -159,6 +175,7 @@ class WebLegoHost {
           active={this.active}
           onClose={this.close}
           editor={this.editor}
+          swapManager={this.swapManager}
           initialData={this.initialData}
           initialUnresolvedCount={this.initialUnresolvedCount}
         />

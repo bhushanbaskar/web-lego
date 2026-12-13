@@ -1,4 +1,4 @@
-export type EditingTool = 'select' | 'move' | 'resize' | 'hide' | 'style' | 'inspector';
+export type EditingTool = 'select' | 'move' | 'resize' | 'swap' | 'hide' | 'style' | 'inspector';
 export type ActiveTool = EditingTool | null;
 export type ToolId = ActiveTool;
 
@@ -54,6 +54,12 @@ export interface ElementEdit {
   customStyles?: Record<string, string>;
 }
 
+export interface ContainerOrderEdit {
+  key: string;
+  fingerprint: ElementFingerprint;
+  order: number[];
+}
+
 export interface PageCustomization {
   version: 1;
   pageKey: string;
@@ -62,6 +68,7 @@ export interface PageCustomization {
   savedAt: number;
   themePreset: ThemePresetId;
   elements: Record<string, ElementEdit>;
+  swaps?: Record<string, ContainerOrderEdit>;
 }
 
 export type ExtensionMessage =

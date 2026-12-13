@@ -1,14 +1,18 @@
-import { ElementEdit, ThemePresetId } from '../shared/types';
+import { ContainerOrderEdit, ElementEdit, ThemePresetId } from '../shared/types';
 
 export interface EditSnapshot {
   elements: Record<string, ElementEdit>;
   themePreset: ThemePresetId;
+  swaps?: Record<string, ContainerOrderEdit>;
 }
 
 export function cloneSnapshot(snapshot: EditSnapshot): EditSnapshot {
   return {
     themePreset: snapshot.themePreset,
     elements: JSON.parse(JSON.stringify(snapshot.elements)) as Record<string, ElementEdit>,
+    swaps: snapshot.swaps
+      ? (JSON.parse(JSON.stringify(snapshot.swaps)) as Record<string, ContainerOrderEdit>)
+      : {},
   };
 }
 
