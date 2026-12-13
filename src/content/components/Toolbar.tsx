@@ -232,8 +232,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   const anchorStyle: React.CSSProperties = position
     ? { left: `${position.x}px`, top: `${position.y}px` }
     : {
-        left: `${Math.max(12, Math.round((window.innerWidth - 450) / 2))}px`,
-        top: `${Math.max(12, window.innerHeight - 74)}px`,
+        left: `${Math.max(12, Math.round((window.innerWidth - 490) / 2))}px`,
+        top: `${Math.max(12, window.innerHeight - 76)}px`,
       };
 
   return (
@@ -258,7 +258,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onMouseLeave={() => setEarHovered(false)}
           onPointerDown={(e) => startDrag(e, true)}
         >
-          <GripDotsIcon size={16} />
+          <GripDotsIcon size={18} />
           {earHovered && !isDragging && (
             <div className={`wl-tooltip${tooltipBelow ? ' below' : ''}`} role="tooltip">
               <span>Move toolbar</span>
@@ -292,7 +292,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onMouseEnterExtra={() => setRightZoneHovered(false)}
             onClick={() => onSelectTool('select')}
           >
-            <SelectIcon size={18} />
+            <SelectIcon size={20} />
           </ToolButton>
 
           <ToolButton
@@ -306,7 +306,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onMouseEnterExtra={() => setRightZoneHovered(false)}
             onClick={() => onSelectTool('move')}
           >
-            <MoveIcon size={18} />
+            <MoveIcon size={20} />
           </ToolButton>
 
           <ToolButton
@@ -320,7 +320,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onMouseEnterExtra={() => setRightZoneHovered(false)}
             onClick={() => onSelectTool('resize')}
           >
-            <ResizeIcon size={18} />
+            <ResizeIcon size={20} />
           </ToolButton>
 
           <ToolButton
@@ -334,7 +334,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onMouseEnterExtra={() => setRightZoneHovered(false)}
             onClick={() => onSelectTool('swap')}
           >
-            <SwapIcon size={18} />
+            <SwapIcon size={20} />
           </ToolButton>
 
           <div className="wl-sep" />
@@ -351,7 +351,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onMouseEnterExtra={() => setRightZoneHovered(false)}
             onClick={() => onSelectTool('hide')}
           >
-            <HideIcon size={18} />
+            <HideIcon size={20} />
           </ToolButton>
 
           <ToolButton
@@ -365,7 +365,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onMouseEnterExtra={() => setRightZoneHovered(false)}
             onClick={() => onSelectTool('style')}
           >
-            <StyleIcon size={18} />
+            <StyleIcon size={20} />
           </ToolButton>
 
           <ToolButton
@@ -379,7 +379,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onMouseEnterExtra={() => setRightZoneHovered(false)}
             onClick={() => onSelectTool('inspector')}
           >
-            <InspectorIcon size={18} />
+            <InspectorIcon size={20} />
           </ToolButton>
 
           <div className="wl-sep" />
@@ -396,7 +396,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onMouseEnterExtra={() => setRightZoneHovered(false)}
             onClick={onUndo}
           >
-            <UndoIcon size={18} />
+            <UndoIcon size={20} />
           </ToolButton>
 
           <ToolButton
@@ -410,7 +410,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onMouseEnterExtra={() => setRightZoneHovered(false)}
             onClick={onRedo}
           >
-            <RedoIcon size={18} />
+            <RedoIcon size={20} />
           </ToolButton>
 
           <ToolButton
@@ -429,7 +429,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             }
             onClick={onSave}
           >
-            <SaveIcon size={18} />
+            <SaveIcon size={20} />
           </ToolButton>
 
           <div className="wl-sep" />
@@ -455,7 +455,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               }
               onClick={onToggleSettings}
             >
-              <SettingsGearIcon size={18} />
+              <SettingsGearIcon size={20} />
             </ToolButton>
 
             <ToolButton
@@ -468,7 +468,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               reducedMotion={prefersReducedMotion}
               onClick={onClose}
             >
-              <CloseIcon size={17} />
+              <CloseIcon size={19} />
             </ToolButton>
           </div>
         </div>

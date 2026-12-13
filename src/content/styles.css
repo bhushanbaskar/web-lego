@@ -10,6 +10,14 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .wl-root {
@@ -363,7 +371,7 @@
   pointer-events: auto;
 }
 
-/* Floating Toolbar - Smooth Squints-inspired dark capsule pill */
+/* Floating Toolbar — Sleek Framer/Vercel/Figma Dark Bar */
 .wl-toolbar-shell {
   position: relative;
   display: inline-flex;
@@ -377,44 +385,49 @@
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
+  gap: 3px;
+  padding: 6px 8px;
   background: #171719;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 9999px;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.065),
+    0 14px 38px rgba(0, 0, 0, 0.58),
+    0 2px 8px rgba(0, 0, 0, 0.36);
   user-select: none;
-  transition: box-shadow 150ms ease;
+  transition: box-shadow 160ms ease, border-color 160ms ease;
 }
 
 .wl-toolbar.dragging {
   cursor: grabbing;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 48px rgba(0, 0, 0, 0.72);
 }
 
-/* Hover-revealed Move Toolbar ear emerging from behind Close (X) */
+/* Hover-revealed Move Toolbar ear emerging cleanly behind Close (X) */
 .wl-move-ear {
   position: absolute;
-  left: calc(100% - 22px);
+  left: calc(100% - 16px);
   top: 0;
   bottom: 0;
   z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 0 11px 0 27px;
+  padding: 0 11px 0 22px;
   background: #0a0a0b;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-left: none;
-  border-radius: 0 9999px 9999px 0;
+  border-radius: 0 14px 14px 0;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
   color: #a1a1aa;
   cursor: grab;
   outline: none;
   opacity: 0;
-  transform: translateX(-20px) scaleX(0.75);
+  transform: translateX(-18px) scaleX(0.8);
   pointer-events: none;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease, color 120ms ease, background-color 120ms ease;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease, color 120ms ease, background-color 120ms ease;
 }
 
 .wl-move-ear.revealed {
@@ -464,11 +477,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: none;
-  border-radius: 9999px;
+  border-radius: 10px;
   background: transparent;
   color: #a9a9b0;
   cursor: pointer;
@@ -484,13 +497,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  border: 1.5px solid transparent;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid transparent;
   background: transparent;
   will-change: transform;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .wl-tool-btn:focus-visible .wl-tool-visual {
@@ -498,13 +511,14 @@
 }
 
 .wl-tool-btn:hover:not(:disabled) .wl-tool-visual {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.085);
   color: #f4f4f5;
 }
 
 .wl-tool-btn.active .wl-tool-visual {
-  background: rgba(255, 255, 255, 0.11);
-  border-color: rgba(255, 255, 255, 0.48);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 8px rgba(0, 0, 0, 0.25);
   color: #ffffff;
 }
 
@@ -598,15 +612,18 @@
   pointer-events: none;
 }
 
-/* Floating Popover Panels — Sleek Dark Aesthetic */
+/* Floating Popover Panels — Framer / Vercel / Figma / Notion Dark Aesthetic */
 .wl-panel {
   position: fixed;
   pointer-events: auto;
-  width: 304px;
+  width: min(368px, calc(100vw - 24px));
   background: #141414;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 16px;
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 24px 60px rgba(0, 0, 0, 0.68),
+    0 4px 16px rgba(0, 0, 0, 0.42);
   color: #e4e4e7;
   z-index: 65;
   overflow: hidden;
@@ -618,9 +635,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 13px 16px 11px;
-  background: #141414;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 10px;
+  padding: 14px 18px 12px;
+  background: rgba(255, 255, 255, 0.015);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
   cursor: grab;
   user-select: none;
 }
@@ -638,11 +656,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 225px;
+  max-width: 290px;
 }
 
 .wl-panel-subtitle {
-  font-size: 10.5px;
+  font-size: 11px;
   color: #71717a;
   font-weight: 400;
   margin-top: 2px;
@@ -650,39 +668,46 @@
 
 .wl-icon-close {
   appearance: none;
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   color: #71717a;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  flex-shrink: 0;
+  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
 }
 
 .wl-icon-close:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.08);
   color: #f4f4f5;
 }
 
 .wl-panel-body {
-  padding: 12px 15px;
+  padding: 14px 18px;
   overflow-y: auto;
-  max-height: min(376px, calc(100vh - 210px));
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  max-height: min(410px, calc(100vh - 210px));
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 13px;
 }
 
-.wl-panel-body::-webkit-scrollbar {
-  width: 5px;
-}
-.wl-panel-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: 9999px;
+.wl-panel-body::-webkit-scrollbar,
+.wl-dd-menu::-webkit-scrollbar,
+.wl-hidden-list::-webkit-scrollbar,
+.wl-insp-body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .wl-section {
@@ -796,12 +821,12 @@
   position: absolute;
   top: calc(100% + 7px);
   right: 0;
-  width: 218px;
-  padding: 11px;
+  width: 228px;
+  padding: 12px;
   background: #181818;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 42px rgba(0, 0, 0, 0.68);
   z-index: 95;
   display: flex;
   flex-direction: column;
@@ -1154,14 +1179,16 @@
   right: 0;
   min-width: 100%;
   width: max-content;
-  max-width: 210px;
-  max-height: 196px;
+  max-width: 228px;
+  max-height: 204px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   padding: 5px;
   background: #181818;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 11px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 42px rgba(0, 0, 0, 0.68);
   z-index: 98;
   display: flex;
   flex-direction: column;
@@ -1248,10 +1275,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 11px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  background: #141414;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.065);
+  background: rgba(255, 255, 255, 0.015);
 }
 
 .wl-btn-sm {
@@ -1298,20 +1325,22 @@
 .wl-hidden-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  max-height: 124px;
+  gap: 6px;
+  max-height: 136px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 
 .wl-hidden-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 6px 9px;
-  background: #1f1f21;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 8px;
+  gap: 8px;
+  padding: 7px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 9px;
 }
 
 .wl-hidden-name {
@@ -1409,17 +1438,17 @@
 
 /* CSS Inspector & Live Playground Panel */
 .wl-inspector-panel {
-  width: min(376px, calc(100vw - 24px));
-  max-height: min(568px, calc(100vh - 96px));
+  width: min(440px, calc(100vw - 24px));
+  max-height: min(600px, calc(100vh - 96px));
 }
 
 .wl-insp-meta {
-  padding: 10px 16px;
-  background: #171719;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 11px 18px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .wl-insp-identity-row {
@@ -1457,7 +1486,7 @@
   border: 1px solid rgba(245, 158, 11, 0.24);
   border-radius: 6px;
   padding: 1px 7px;
-  max-width: 140px;
+  max-width: 185px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1471,7 +1500,7 @@
   border: 1px solid rgba(16, 185, 129, 0.22);
   border-radius: 6px;
   padding: 1px 7px;
-  max-width: 150px;
+  max-width: 195px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1557,12 +1586,12 @@
 }
 
 .wl-insp-controls {
-  padding: 10px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 11px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  background: #141414;
+  gap: 9px;
+  background: transparent;
 }
 
 .wl-insp-tabs {
@@ -1696,15 +1725,16 @@
 }
 
 .wl-insp-body {
-  padding: 10px 12px;
-  gap: 8px;
-  max-height: 312px;
+  padding: 12px 16px;
+  gap: 9px;
+  max-height: 340px;
+  scrollbar-width: none;
 }
 
 .wl-insp-cat {
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.065);
   border-radius: 10px;
-  background: #19191b;
+  background: rgba(255, 255, 255, 0.02);
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -1786,8 +1816,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 116px;
-  max-width: 144px;
+  min-width: 136px;
+  max-width: 176px;
   flex-shrink: 0;
 }
 

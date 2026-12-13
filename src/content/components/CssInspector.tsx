@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ChevronDown,
   ChevronRight,
@@ -134,7 +134,7 @@ export const CssInspector: React.FC<CssInspectorProps> = ({
   // Smart positioning avoiding selected element & toolbar
   useEffect(() => {
     if (!selectedEl || !selectedRect) return;
-    const panelWidth = Math.min(376, Math.max(280, window.innerWidth - 24));
+    const panelWidth = Math.min(440, Math.max(300, window.innerWidth - 24));
     const panelHeight = panelRef.current?.offsetHeight || Math.min(548, Math.max(300, window.innerHeight - 96));
     const gap = 16;
 
@@ -654,9 +654,34 @@ export const CssInspector: React.FC<CssInspectorProps> = ({
                   )}
                 </button>
 
-                {isExpanded && (
-                  <div className="wl-insp-rows">
-                    {cat.items.map((item: InspectedCssProperty) => {
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      className="wl-insp-rows"
+                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                      animate={{
+                        opacity: 1,
+                        height: 'auto',
+                        transition: {
+                          height: { duration: 0.2, ease: [0.16, 1, 0.3, 1] },
+                          opacity: { duration: 0.16, ease: 'easeOut' },
+                        },
+                      }}
+                      exit={
+                        prefersReducedMotion
+                          ? { opacity: 0, transition: { duration: 0.08 } }
+                          : {
+                              opacity: 0,
+                              height: 0,
+                              transition: {
+                                height: { duration: 0.15, ease: [0.4, 0, 1, 1] },
+                                opacity: { duration: 0.1 },
+                              },
+                            }
+                      }
+                      style={{ overflow: 'hidden' }}
+                    >
+                      {cat.items.map((item: InspectedCssProperty) => {
                       const isElementTarget = activeTab === 'experiments' || pseudo === 'element';
                       const overrideVal = isElementTarget
                         ? activeOverrides[item.name]
@@ -807,8 +832,9 @@ export const CssInspector: React.FC<CssInspectorProps> = ({
                         </div>
                       );
                     })}
-                  </div>
-                )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             );
           })

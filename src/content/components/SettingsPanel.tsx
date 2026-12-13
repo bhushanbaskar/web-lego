@@ -40,10 +40,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 }) => {
   const panelStyle: React.CSSProperties = toolbarPos
     ? {
-        left: `${Math.min(Math.max(12, toolbarPos.x + 80), window.innerWidth - 308)}px`,
+        left: `${Math.min(Math.max(12, toolbarPos.x + 60), Math.max(12, window.innerWidth - 380))}px`,
         ...(toolbarPos.y > window.innerHeight / 2
           ? { bottom: `${Math.max(16, window.innerHeight - toolbarPos.y + 12)}px` }
-          : { top: `${toolbarPos.y + 58}px` }),
+          : { top: `${toolbarPos.y + 62}px` }),
       }
     : { right: '18px', bottom: '82px' };
 

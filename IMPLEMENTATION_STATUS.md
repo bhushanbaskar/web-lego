@@ -2,7 +2,7 @@
 
 **Tagline:** The internet is your canvas. Build the web your way.  
 **Last Updated:** 2026-12-13  
-**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 766.41 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
+**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 767.76 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
 **E2E Verification:** `npm run test:e2e` — **57/57 checks passed** in Chromium with unpacked extension loaded
 
 ---
@@ -71,6 +71,7 @@
 | UP.5 | Geist Font System (`Geist` + `Geist Mono` + `Geist Pixel`) | VERIFIED | Self-hosted `geist` package (`Geist-Variable.woff2`, `GeistMono-Variable.woff2`, `GeistPixel-Square.woff2`) registered for Shadow DOM DX aesthetic |
 | UP.6 | Mac Genie & Smooth Modal Animations | VERIFIED | `motion/react` `AnimatePresence` + `motionPresets.ts` smooth open/close transitions across toolbar, panels, toast & popovers (`prefers-reduced-motion` aware) |
 | UP.7 | Sleek Dark Surfaces & Electric-Blue Slider | VERIFIED | Matte `#141414` panels (`16px` radius), `#252525` controls with `#0099ff` focus/active accents, and sleek `#0099ff` Radix slider track |
+| UP.8 | Framer / Vercel / Figma / Notion Toolbar & Modal Polish | VERIFIED | Larger `20px` toolbar icons (`38×38px` `10px`-radius visual pills), reduced `14px` toolbar border-radius, hidden native scrollbars across all scrollable containers, wider `368px` (`Settings`/`Style`) & `440px` (`CSS Inspector`) panels, subtle top inset hairlines, and spring modal/popover/accordion transitions (`motionPresets.ts`) |
 
 ## Feature Additions (All Verified)
 

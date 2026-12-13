@@ -147,7 +147,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
 
   useEffect(() => {
     if (!selectedEl || !selectedRect) return;
-    const panelWidth = 304;
+    const panelWidth = Math.min(368, Math.max(280, window.innerWidth - 24));
     const panelHeight = panelRef.current?.offsetHeight || 500;
     const gap = 14;
 

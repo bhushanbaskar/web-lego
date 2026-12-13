@@ -225,6 +225,16 @@ async function main() {
     assert(fontInfo.loadedFamilies.some((f) => f.replace(/['"]/g, '') === 'Geist'), `Geist Sans should be loaded: ${JSON.stringify(fontInfo)}`);
     assert(fontInfo.loadedFamilies.some((f) => f.includes('Geist Mono')), `Geist Mono should be loaded: ${JSON.stringify(fontInfo)}`);
     assert(fontInfo.loadedFamilies.some((f) => f.includes('Geist Pixel')), `Geist Pixel should be loaded: ${JSON.stringify(fontInfo)}`);
+
+    const toolbarMetrics = await toolbar.evaluate((el) => {
+      const iconSvg = el.querySelector('[data-testid="wl-btn-select"] svg');
+      return {
+        radius: getComputedStyle(el).borderRadius,
+        iconW: iconSvg ? parseFloat(iconSvg.getAttribute('width') || '0') : 0,
+      };
+    });
+    assert.equal(toolbarMetrics.radius, '14px', 'Toolbar should have reduced sleek 14px border radius');
+    assert(toolbarMetrics.iconW >= 20, `Expected larger toolbar icons >= 20px, got ${toolbarMetrics.iconW}`);
     record('Hover-reveal Move ear, macOS uplift animation, dimensions & Geist Font System verified', true);
 
     // Verify Shadow DOM CSS isolation against aggressive host button CSS
@@ -554,6 +564,7 @@ async function main() {
     assert.equal(await page.locator('[data-testid="wl-hidden-count"]').innerText(), '3');
     await page.locator('[data-testid="wl-btn-settings"]').click();
     await page.locator('[data-testid="wl-settings-panel"]').waitFor({ state: 'visible' });
+    await page.waitForTimeout(300);
     assert.equal(await page.locator('.wl-hidden-item').count(), 3);
 
     await page.locator('[data-testid="wl-restore-#article-intro"]').click();
@@ -679,6 +690,7 @@ async function main() {
 
     await page.locator('[data-testid="wl-btn-settings"]').click();
     await page.locator('[data-testid="wl-settings-panel"]').waitFor({ state: 'visible' });
+    await page.waitForTimeout(300);
 
     const expectedThemes = [
       { id: 'minimal-light', bodyBg: 'rgb(248, 250, 252)', cardBg: 'rgb(255, 255, 255)', border: 'rgb(203, 213, 225)' },
@@ -1060,9 +1072,34 @@ async function main() {
     await page.setViewportSize({ width: 1280, height: 900 });
     record('CSS Inspector panel remains responsive within viewport bounds', true);
 
-    // Smooth modal close verification (AnimatePresence exit completes cleanly)
+    // Verify wider panel, hidden default scrollbars, and smooth modal open/close transitions
+    const inspMetrics = await page.locator('[data-testid="wl-inspector-panel"]').evaluate((el) => {
+      const body = el.querySelector('.wl-insp-body');
+      return {
+        width: el.getBoundingClientRect().width,
+        scrollbarWidth: body ? getComputedStyle(body).scrollbarWidth : '',
+      };
+    });
+    assert(inspMetrics.width >= 420, `Expected wider CSS Inspector panel >= 420px, got ${inspMetrics.width}`);
+    assert.equal(inspMetrics.scrollbarWidth, 'none', 'Scrollable panel bodies must hide browser default scrollbars');
+
+    // Smooth modal open/close check on Settings panel as well
     await page.locator('[data-testid="wl-inspector-close"]').click();
     await page.locator('[data-testid="wl-inspector-panel"]').waitFor({ state: 'hidden', timeout: 3000 });
+    await page.locator('[data-testid="wl-btn-settings"]').click();
+    await page.locator('[data-testid="wl-settings-panel"]').waitFor({ state: 'visible' });
+    await page.waitForTimeout(300);
+    const settingsMetrics = await page.locator('[data-testid="wl-settings-panel"]').evaluate((el) => {
+      const body = el.querySelector('.wl-panel-body');
+      return {
+        width: el.getBoundingClientRect().width,
+        scrollbarWidth: body ? getComputedStyle(body).scrollbarWidth : '',
+      };
+    });
+    assert(settingsMetrics.width >= 360, `Expected wider Settings panel >= 360px, got ${settingsMetrics.width}`);
+    assert.equal(settingsMetrics.scrollbarWidth, 'none', 'Settings panel body must hide default scrollbar');
+    await page.locator('[data-testid="wl-settings-close"]').click();
+    await page.locator('[data-testid="wl-settings-panel"]').waitFor({ state: 'hidden', timeout: 3000 });
     record('Smooth modal open and close transitions complete cleanly', true);
 
     // =========================================================================
