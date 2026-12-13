@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DevDocs & Metrics Dashboard</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      min-height: 100vh;
+    }
+    nav.side-nav {
+      background: #ffffff;
+      border-right: 1px solid #e2e8f0;
+      padding: 20px;
+    }
+    main.dash-main {
+      padding: 28px;
+    }
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .metric-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .doc-panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 22px;
+    }
+  </style>
+</head>
+<body>
+  <nav class="side-nav" id="dash-nav">
+    <h3>Documentation</h3>
+    <ul>
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#api">API Reference</a></li>
+      <li><a href="#guides">Guides</a></li>
+    </ul>
+  </nav>
+  <main class="dash-main">
+    <h1 id="dash-heading">Workspace Overview</h1>
+    <div class="metrics-row">
+      <div class="metric-card" id="metric-users">
+        <div class="label">Active Users</div>
+        <div class="value" style="font-size: 24px; font-weight: 700;">14,820</div>
+      </div>
+      <div class="metric-card" id="metric-latency">
+        <div class="label">P95 Latency</div>
+        <div class="value" style="font-size: 24px; font-weight: 700;">42ms</div>
+      </div>
+      <div class="metric-card" id="metric-uptime">
+        <div class="label">Uptime</div>
+        <div class="value" style="font-size: 24px; font-weight: 700;">99.98%</div>
+      </div>
+    </div>
+    <section class="doc-panel" id="doc-panel">
+      <h2>Getting Started</h2>
+      <p id="doc-paragraph">Configure your workspace endpoints and verify live telemetry.</p>
+    </section>
+  </main>
+</body>
+</html>

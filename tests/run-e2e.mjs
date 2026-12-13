@@ -1,0 +1,529 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
+const distDir = path.join(rootDir, 'dist');
+const fixturesDir = path.join(__dirname, 'fixtures');
+
+function startFixtureServer() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const urlPath = (req.url || '/').split('?')[0];
+      if (urlPath === '/favicon.ico') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+      const fileName = urlPath === '/' ? 'article.html' : urlPath.replace(/^\//, '');
+      const filePath = path.join(fixturesDir, fileName);
+      if (!fs.existsSync(filePath)) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const contentType = fileName.endsWith('.webm')
+        ? 'video/webm'
+        : 'text/html; charset=utf-8';
+      res.writeHead(200, { 'Content-Type': contentType });
+      fs.createReadStream(filePath).pipe(res);
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({ server, port: addr.port });
+    });
+  });
+}
+
+async function activateWebLego(sw, pageUrl) {
+  await sw.evaluate(async (targetUrl) => {
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find((t) => t.url && t.url.startsWith(targetUrl)) || tabs[0];
+    if (!tab || tab.id === undefined) {
+      throw new Error('Could not find target tab for ' + targetUrl);
+    }
+    await chrome.tabs.sendMessage(tab.id, { type: 'WEB_LEGO_TOGGLE' });
+  }, pageUrl);
+}
+
+const results = [];
+function record(name, passed, detail = '') {
+  results.push({ name, passed, detail });
+  const tag = passed ? 'PASS' : 'FAIL';
+  console.log(`[${tag}] ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+async function main() {
+  if (!fs.existsSync(path.join(distDir, 'manifest.json'))) {
+    throw new Error('dist/manifest.json missing. Run npm run build first.');
+  }
+
+  const { server, port } = await startFixtureServer();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'web-lego-pw-'));
+  const consoleErrors = [];
+  const pageErrors = [];
+
+  let context;
+  try {
+    context = await chromium.launchPersistentContext(userDataDir, {
+      channel: 'chromium',
+      headless: true,
+      viewport: { width: 1280, height: 900 },
+      args: [
+        `--disable-extensions-except=${distDir}`,
+        `--load-extension=${distDir}`,
+      ],
+    });
+
+    let sw = context.serviceWorkers()[0];
+    if (!sw) {
+      sw = await context.waitForEvent('serviceworker', { timeout: 10000 });
+    }
+    record('Extension loads & service worker starts', Boolean(sw), sw.url());
+
+    const page = context.pages()[0] || (await context.newPage());
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+
+    // =========================================================================
+    // TEST SUITE 1: Article Page — Bug Fixes & Complete MVP End-to-End Flow
+    // =========================================================================
+    const articleUrl = `${baseUrl}/article.html`;
+    await page.goto(articleUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(350);
+
+    // ISSUE 2 CHECK 1: Open Web Lego and confirm NO editing tool is active
+    await activateWebLego(sw, articleUrl);
+    const toolbar = page.locator('[data-testid="wl-toolbar"]');
+    await toolbar.waitFor({ state: 'visible', timeout: 5000 });
+
+    const activeCountOnOpen = await page
+      .locator('#web-lego-root .wl-tool-btn.active')
+      .count();
+    assert.equal(activeCountOnOpen, 0, 'Expected 0 active tools when toolbar opens');
+
+    // Confirm hovering webpage does NOT highlight while activeTool === null
+    const card = page.locator('#feature-card');
+    const cardBoxInitial = await card.boundingBox();
+    assert(cardBoxInitial);
+    await page.mouse.move(cardBoxInitial.x + 15, cardBoxInitial.y + 15);
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator('[data-testid="wl-hover-box"]').count(), 0);
+    record('Initial state has no active editing tool and leaves page normal', true);
+
+    // ISSUE 2 CHECK 2: Activate and deactivate EVERY tool by clicking twice
+    for (const toolId of ['select', 'move', 'resize', 'hide', 'style']) {
+      const btn = page.locator(`[data-testid="wl-btn-${toolId}"]`);
+      await btn.click();
+      assert.equal(await btn.getAttribute('aria-pressed'), 'true', `${toolId} should activate`);
+      assert.equal(
+        await page.locator('#web-lego-root .wl-tool-btn.active').count(),
+        1,
+        'Only one tool active'
+      );
+      await btn.click();
+      assert.equal(await btn.getAttribute('aria-pressed'), 'false', `${toolId} should deactivate`);
+      assert.equal(
+        await page.locator('#web-lego-root .wl-tool-btn.active').count(),
+        0,
+        'Zero tools active after toggle off'
+      );
+    }
+    record('Every tool (select, move, resize, hide, style) toggles on/off cleanly', true);
+
+    // ISSUE 2 CHECK 3: Switch directly between tools
+    await page.locator('[data-testid="wl-btn-select"]').click();
+    assert.equal(await page.locator('[data-testid="wl-btn-select"]').getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-testid="wl-btn-move"]').click();
+    assert.equal(await page.locator('[data-testid="wl-btn-select"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('[data-testid="wl-btn-move"]').getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-testid="wl-btn-resize"]').click();
+    assert.equal(await page.locator('[data-testid="wl-btn-move"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('[data-testid="wl-btn-resize"]').getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-testid="wl-btn-resize"]').click();
+    record('Switching directly between tools maintains single active tool', true);
+
+    // Verify Shadow DOM CSS isolation against aggressive host button CSS
+    const selectBtnBg = await page.locator('[data-testid="wl-btn-select"]').evaluate((el) => {
+      const cs = window.getComputedStyle(el);
+      return { bg: cs.backgroundColor, radius: cs.borderRadius };
+    });
+    assert.notEqual(selectBtnBg.bg, 'rgb(220, 38, 38)');
+    assert.notEqual(selectBtnBg.radius, '0px');
+    record('Shadow DOM isolates toolbar from host CSS', true);
+
+    // Toolbar dragging
+    const barBefore = await toolbar.boundingBox();
+    const gripBox = await page.locator('[data-testid="wl-toolbar-grip"]').boundingBox();
+    assert(barBefore && gripBox);
+    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(gripBox.x + 120, gripBox.y - 80, { steps: 6 });
+    await page.mouse.up();
+    const barAfter = await toolbar.boundingBox();
+    assert(barAfter && Math.abs(barAfter.x - barBefore.x) > 60);
+    record('Toolbar drag-to-reposition works', true);
+
+    // Activate Select tool for hover, selection, and interception tests
+    await page.locator('[data-testid="wl-btn-select"]').click();
+
+    // Hover highlights element when Select tool is active
+    await page.mouse.move(cardBoxInitial.x + 15, cardBoxInitial.y + 15);
+    await page.locator('[data-testid="wl-hover-box"]').waitFor({ state: 'visible' });
+    record('Hover highlights webpage element when tool active', true);
+
+    // ISSUE 5 CHECKS: Links, videos, buttons, and checkboxes do NOT activate during selection
+    await page.locator('#nav-shop').click();
+    assert.equal(page.url(), articleUrl, 'Link must not navigate during selection');
+    record('Clicking a link in selection mode selects without navigating', true);
+
+    await page.locator('#sample-video').click();
+    const videoPaused = await page.locator('#sample-video').evaluate((v) => v.paused);
+    assert.equal(videoPaused, true, 'Video must remain paused when clicked in selection mode');
+    record('Clicking a video in selection mode does not play it', true);
+
+    await page.locator('#card-cta').click();
+    const ctaClicks = await page.locator('#card-cta').evaluate((b) => b.dataset.clicks || '');
+    assert.equal(ctaClicks, '', 'Button click handler must not fire in selection mode');
+
+    await page.locator('#agree-checkbox').click();
+    const checkedInEdit = await page.locator('#agree-checkbox').isChecked();
+    assert.equal(checkedInEdit, false, 'Checkbox must not toggle in selection mode');
+    record('Buttons and checkboxes do not trigger host handlers during selection', true);
+
+    // Nested parent step-up selection
+    await page.locator('#nested-child').click();
+    await page.locator('[data-testid="wl-select-box"]').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-parent-btn"]').click();
+    const selectBarText = await page.locator('.wl-select-bar').innerText();
+    assert(selectBarText.includes('nested-parent'));
+    record('Nested element & Parent step-up selection works', true);
+
+    // ISSUE 1 CHECK: Move element (#clipped-box) outside overflow:hidden parent without clipping
+    const flowSiblingBefore = await page.locator('#flow-sibling').boundingBox();
+    const clippedBoxBefore = await page.locator('#clipped-box').boundingBox();
+    const containerBox = await page.locator('#clipped-container').boundingBox();
+    assert(flowSiblingBefore && clippedBoxBefore && containerBox);
+
+    await page.locator('[data-testid="wl-btn-move"]').click();
+    await page.mouse.move(clippedBoxBefore.x + 25, clippedBoxBefore.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(clippedBoxBefore.x + 190, clippedBoxBefore.y + 160, { steps: 10 });
+    await page.mouse.up();
+
+    const clippedBoxAfter = await page.locator('#clipped-box').boundingBox();
+    const flowSiblingAfter = await page.locator('#flow-sibling').boundingBox();
+    assert(clippedBoxAfter && flowSiblingAfter);
+    // Moved well outside container bottom & right
+    assert(clippedBoxAfter.y > containerBox.y + containerBox.height, 'Moved box should sit outside overflow:hidden container');
+    // Unclipped height preserved
+    assert(Math.abs(clippedBoxAfter.height - clippedBoxBefore.height) <= 2, 'Box height must not be clipped');
+    // Flow sibling preserved
+    assert(Math.abs(flowSiblingAfter.y - flowSiblingBefore.y) <= 2, 'Document flow sibling position preserved');
+    // Visually above surrounding content (#surrounding-banner has z-index: 10)
+    const topHitId = await page.evaluate(({ cx, cy }) => {
+      const hit = document.elementFromPoint(cx, cy);
+      return hit ? hit.id : '';
+    }, { cx: clippedBoxAfter.x + 40, cy: clippedBoxAfter.y + 20 });
+    assert.equal(topHitId, 'clipped-box', `Expected clipped-box above surrounding content, got ${topHitId}`);
+    record('Move outside overflow:hidden parent avoids clipping, stays above content & preserves flow', true);
+
+    // Resize #feature-card
+    await page.locator('[data-testid="wl-btn-select"]').click();
+    await page.locator('#feature-card').click({ position: { x: 10, y: 10 } });
+    await page.locator('[data-testid="wl-btn-resize"]').click();
+    const seHandle = page.locator('[data-testid="wl-resize-se"]');
+    await seHandle.waitFor({ state: 'visible' });
+    const handleBox = await seHandle.boundingBox();
+    const beforeResizeBox = await card.boundingBox();
+    assert(handleBox && beforeResizeBox);
+    await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handleBox.x + 60, handleBox.y + 45, { steps: 6 });
+    await page.mouse.up();
+    const afterResizeBox = await card.boundingBox();
+    assert(afterResizeBox && afterResizeBox.width > beforeResizeBox.width + 40);
+    record('Resize element via handle works', true);
+
+    // ISSUE 3 CHECK: Dark-themed custom color picker
+    await page.locator('[data-testid="wl-btn-style"]').click();
+    await page.locator('[data-testid="wl-style-panel"]').waitFor({ state: 'visible' });
+
+    const nativeColorInputs = await page
+      .locator('[data-testid="wl-style-panel"] input[type="color"]')
+      .count();
+    assert.equal(nativeColorInputs, 0, 'Should not use browser-default input[type=color]');
+
+    await page.locator('[data-testid="wl-style-bg-swatch"]').click();
+    const popover = page.locator('[data-testid="wl-style-bg-popover"]');
+    await popover.waitFor({ state: 'visible' });
+    const popoverBg = await popover.evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.equal(popoverBg, 'rgb(24, 24, 27)', `Expected dark charcoal popover, got ${popoverBg}`);
+
+    // Test preset swatch & SV canvas inside custom color picker, plus manual HEX input
+    await page.locator('[data-testid="wl-style-bg-preset-3b82f6"]').click();
+    assert.equal(
+      await card.evaluate((el) => getComputedStyle(el).backgroundColor),
+      'rgb(59, 130, 246)'
+    );
+    await page.locator('[data-testid="wl-style-bg"]').fill('#1e293b');
+    await page.locator('[data-testid="wl-style-color"]').fill('#f8fafc');
+    await page.locator('[data-testid="wl-style-radius"]').fill('24');
+    await page.locator('[data-testid="wl-style-shadow"]').selectOption('0 18px 40px rgba(0, 0, 0, 0.28)');
+    record('Custom dark color picker (popover, swatches, HEX) & style controls work', true);
+
+    // ISSUE 4 CHECK: Font size on parent card updates nested h2, p, span, button + Undo/Redo + Reset
+    const readNestedSizes = () =>
+      page.evaluate(() => ({
+        h2: getComputedStyle(document.getElementById('card-heading')).fontSize,
+        p: getComputedStyle(document.getElementById('card-copy')).fontSize,
+        span: getComputedStyle(document.getElementById('card-badge')).fontSize,
+        btn: getComputedStyle(document.getElementById('card-cta')).fontSize,
+      }));
+
+    const origSizes = await readNestedSizes();
+    assert.deepEqual(origSizes, { h2: '24px', p: '14px', span: '12px', btn: '13px' });
+
+    await page.locator('[data-testid="wl-style-font-size"]').fill('22');
+    const updatedSizes = await readNestedSizes();
+    assert.deepEqual(updatedSizes, { h2: '22px', p: '22px', span: '22px', btn: '22px' });
+    record('Font size on parent updates nested headings, paragraphs, spans & buttons', true);
+
+    // Undo & Redo for typography changes
+    await page.locator('[data-testid="wl-btn-undo"]').click();
+    assert.deepEqual(await readNestedSizes(), origSizes);
+    await page.locator('[data-testid="wl-btn-redo"]').click();
+    assert.deepEqual(await readNestedSizes(), updatedSizes);
+    record('Undo and Redo restore and reapply nested typography', true);
+
+    // Reset Style restores original nested typography, then re-apply 22px for persistence check
+    await page.locator('[data-testid="wl-reset-style"]').click();
+    assert.deepEqual(await readNestedSizes(), origSizes);
+    record('Reset Style restores original nested font sizes', true);
+
+    await page.locator('[data-testid="wl-style-bg"]').fill('#1e293b');
+    await page.locator('[data-testid="wl-style-color"]').fill('#f8fafc');
+    await page.locator('[data-testid="wl-style-font-size"]').fill('20');
+    await page.locator('[data-testid="wl-style-radius"]').fill('24');
+
+    // =========================================================================
+    // HIDE / RESTORE REGRESSION SUITE (All 10 requirements)
+    // =========================================================================
+    // 1. Activate Hide tool & verify highlight on hover
+    await page.locator('[data-testid="wl-btn-hide"]').click();
+    assert.equal(await page.locator('[data-testid="wl-btn-hide"]').getAttribute('aria-pressed'), 'true');
+    const introBoxBefore = await page.locator('#article-intro').boundingBox();
+    const cardTopBeforeHide = (await card.boundingBox()).y;
+    assert(introBoxBefore);
+    await page.mouse.move(introBoxBefore.x + 12, introBoxBefore.y + 8);
+    await page.locator('[data-testid="wl-hover-box"]').waitFor({ state: 'visible' });
+
+    // 2-3. Click #article-intro to hide it -> disappears & layout space collapses
+    await page.locator('#article-intro').click({ position: { x: 12, y: 8 } });
+    assert.equal(
+      await page.locator('#article-intro').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    );
+    const cardTopAfterHide = (await card.boundingBox()).y;
+    assert(
+      cardTopAfterHide < cardTopBeforeHide - 10,
+      `Expected layout space removed (card y ${cardTopBeforeHide} -> ${cardTopAfterHide})`
+    );
+
+    // Hide a second element (#distraction-sidebar) directly in Hide mode
+    await page.locator('#distraction-sidebar').click({ position: { x: 8, y: 8 } });
+    assert.equal(
+      await page.locator('#distraction-sidebar').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    );
+
+    // Also test Select + 'h' shortcut hide flow (#nested-parent)
+    await page.locator('[data-testid="wl-btn-select"]').click();
+    await page.locator('#nested-parent').click({ position: { x: 8, y: 8 } });
+    await page.keyboard.press('h');
+    assert.equal(
+      await page.locator('#nested-parent').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    );
+    // Re-activate Hide tool for toolbar toggle test later
+    await page.locator('[data-testid="wl-btn-hide"]').click();
+    record('Hide tool activates, removes layout space, and supports hover+click & H shortcut', true);
+
+    // 4-5. Open Settings -> verify 3 hidden items listed & individual restore works
+    assert.equal(await page.locator('[data-testid="wl-hidden-count"]').innerText(), '3');
+    await page.locator('[data-testid="wl-btn-settings"]').click();
+    await page.locator('[data-testid="wl-settings-panel"]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.wl-hidden-item').count(), 3);
+
+    await page.locator('[data-testid="wl-restore-#article-intro"]').click();
+    assert.notEqual(
+      await page.locator('#article-intro').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    );
+    assert.equal(await page.locator('.wl-hidden-item').count(), 2);
+    record('Hidden-elements list updates and individual restore works', true);
+
+    // 6. Restore All brings back every hidden element
+    await page.locator('[data-testid="wl-restore-all-hidden"]').click();
+    assert.equal(await page.locator('.wl-hidden-item').count(), 0);
+    assert.notEqual(
+      await page.locator('#distraction-sidebar').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    );
+    assert.notEqual(
+      await page.locator('#nested-parent').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    );
+    record('Restore All brings back every hidden element', true);
+
+    // 7. Undo restores the hidden state before Restore All; Redo brings them back
+    await page.locator('[data-testid="wl-btn-undo"]').click();
+    assert.equal(
+      await page.locator('#distraction-sidebar').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    );
+    await page.locator('[data-testid="wl-btn-redo"]').click();
+    assert.notEqual(
+      await page.locator('#distraction-sidebar').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    );
+    // Undo back to keep #distraction-sidebar hidden for Save & Refresh persistence test
+    await page.locator('[data-testid="wl-btn-undo"]').click();
+    assert.equal(
+      await page.locator('#distraction-sidebar').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    );
+    record('Undo and Redo work with hide and restore', true);
+
+    // Verify deactivating Hide tool restores normal page interactions
+    await page.locator('[data-testid="wl-settings-close"]').click();
+    // Toggle Hide off (currently activeTool === 'hide')
+    await page.locator('[data-testid="wl-btn-hide"]').click();
+    assert.equal(await page.locator('[data-testid="wl-btn-hide"]').getAttribute('aria-pressed'), 'false');
+    await page.locator('#agree-checkbox').click();
+    assert.equal(await page.locator('#agree-checkbox').isChecked(), true);
+    await page.locator('#agree-checkbox').click();
+    assert.equal(await page.locator('#agree-checkbox').isChecked(), false);
+    record('Normal page interactions work when Hide tool is deactivated', true);
+
+    // Save & reload persistence (including unclipped moved box + nested font size + hidden sidebar)
+    await page.locator('[data-testid="wl-btn-save"]').click();
+    await page.locator('[data-testid="wl-saved-dot"]').waitFor({ state: 'visible' });
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(450);
+
+    const reloadedSizes = await readNestedSizes();
+    assert.deepEqual(reloadedSizes, { h2: '20px', p: '20px', span: '20px', btn: '20px' });
+    const reloadedCardBg = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.equal(reloadedCardBg, 'rgb(30, 41, 59)');
+    const reloadedSidebar = await page.locator('#distraction-sidebar').evaluate((el) => getComputedStyle(el).display);
+    assert.equal(reloadedSidebar, 'none');
+    const reloadedClippedBox = await page.locator('#clipped-box').boundingBox();
+    const reloadedContainer = await page.locator('#clipped-container').boundingBox();
+    assert(reloadedClippedBox && reloadedContainer && reloadedClippedBox.y > reloadedContainer.y + reloadedContainer.height);
+    record('Saved layout, unclipped move, nested typography & hidden state survive refresh', true);
+
+    // Reset Page restores everything including returning promoted element to its parent
+    await activateWebLego(sw, articleUrl);
+    await toolbar.waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-btn-settings"]').click();
+    await page.locator('[data-testid="wl-reset-page"]').click();
+    await page.waitForTimeout(200);
+
+    assert.deepEqual(await readNestedSizes(), origSizes);
+    assert.notEqual(
+      await page.locator('#distraction-sidebar').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    );
+    const parentIdAfterReset = await page
+      .locator('#clipped-box')
+      .evaluate((el) => el.parentElement?.id || '');
+    assert.equal(parentIdAfterReset, 'clipped-container');
+    record('Reset Page restores original styles, visibility, and DOM parent', true);
+
+    // Close Web Lego -> verify normal links, videos, checkboxes, buttons & forms work
+    await page.locator('[data-testid="wl-btn-close"]').click();
+    await toolbar.waitFor({ state: 'hidden' });
+
+    await page.locator('#agree-checkbox').click();
+    assert.equal(await page.locator('#agree-checkbox').isChecked(), true);
+
+    await page.locator('#sample-video').click();
+    await page.waitForTimeout(150);
+    const videoPlayingAfterClose = await page.locator('#sample-video').evaluate((v) => !v.paused);
+    assert.equal(videoPlayingAfterClose, true, 'Video should play normally when Web Lego is inactive');
+
+    await page.locator('#email-input').fill('test@example.com');
+    await page.locator('#subscribe-btn').click();
+    assert.equal(await page.locator('#form-status').innerText(), 'Subscribed!');
+
+    await page.locator('#nav-shop').click();
+    await page.waitForURL('**/ecommerce.html');
+    record('Links, video playback, checkboxes, buttons & forms work normally when inactive', true);
+
+    // =========================================================================
+    // TEST SUITE 2 & 3: E-Commerce & Dashboard Pages
+    // =========================================================================
+    await activateWebLego(sw, `${baseUrl}/ecommerce.html`);
+    await toolbar.waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-btn-settings"]').click();
+    await page.locator('[data-testid="wl-theme-minimal-dark"]').click();
+    assert.equal(
+      await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+      'rgb(13, 15, 18)'
+    );
+    await page.locator('[data-testid="wl-btn-save"]').click();
+
+    await page.goto(articleUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(300);
+    assert.equal(
+      await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+      'rgb(250, 250, 250)'
+    );
+    record('Global Theme Preset & URL scoping work across pages', true);
+
+    const dashUrl = `${baseUrl}/dashboard.html`;
+    await page.goto(dashUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(300);
+    await activateWebLego(sw, dashUrl);
+    await toolbar.waitFor({ state: 'visible' });
+    await page.locator('[data-testid="wl-btn-select"]').click();
+    await page.locator('#metric-users').click({ position: { x: 8, y: 8 } });
+    await page.locator('[data-testid="wl-btn-style"]').click();
+    await page.locator('[data-testid="wl-style-bg"]').fill('#dcfce7');
+    await page.locator('[data-testid="wl-btn-save"]').click();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(350);
+    assert.equal(
+      await page.locator('#metric-users').evaluate((el) => getComputedStyle(el).backgroundColor),
+      'rgb(220, 252, 231)'
+    );
+    record('Dashboard page edit, save & reload restoration works', true);
+
+    assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
+    assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);
+    record('Zero console/page errors across all 3 pages', true);
+  } finally {
+    if (context) await context.close();
+    server.close();
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+
+  console.log(`\nSummary: ${results.filter((r) => r.passed).length}/${results.length} checks passed.`);
+}
+
+main().catch((err) => {
+  console.error('\nE2E TEST FAILURE:', err);
+  process.exit(1);
+});

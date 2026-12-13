@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>The Future of Modular Web — Article</title>
+  <style>
+    /* Intentionally opinionated host CSS to verify Shadow DOM isolation */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Georgia, serif;
+      background: #fafafa;
+      color: #1f2937;
+      line-height: 1.65;
+    }
+    button {
+      background: #dc2626 !important;
+      color: #fef08a !important;
+      border-radius: 0 !important;
+      font-family: "Comic Sans MS", cursive !important;
+    }
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    nav a {
+      margin-left: 18px;
+      color: #2563eb;
+      text-decoration: none;
+    }
+    .layout {
+      max-width: 1020px;
+      margin: 32px auto;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 32px;
+    }
+    article {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 28px;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 32px;
+      line-height: 1.2;
+    }
+    .hero-card {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 18px;
+      margin: 20px 0;
+    }
+    .hero-card h2 {
+      font-size: 24px;
+      margin: 0 0 8px;
+    }
+    .hero-card p {
+      font-size: 14px;
+      margin: 0 0 8px;
+    }
+    .hero-card .card-badge {
+      display: inline-block;
+      font-size: 12px;
+      padding: 2px 8px;
+      background: #dbeafe;
+      border-radius: 999px;
+    }
+    .hero-card .card-cta {
+      font-size: 13px;
+      padding: 4px 10px;
+      margin-left: 8px;
+    }
+    .clipped-container {
+      overflow: hidden;
+      position: relative;
+      border: 2px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 12px;
+      margin: 16px 0;
+      background: #f8fafc;
+    }
+    .clipped-box {
+      width: 150px;
+      height: 52px;
+      background: #bfdbfe;
+      color: #1e3a8a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .flow-sibling {
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: #e2e8f0;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .surrounding-banner {
+      position: relative;
+      z-index: 10;
+      margin: 12px 0;
+      padding: 12px;
+      background: #fef08a;
+      border: 1px solid #eab308;
+      border-radius: 8px;
+    }
+    aside.sidebar {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px;
+      height: fit-content;
+    }
+    .nested-wrap {
+      padding: 12px;
+      background: #f3f4f6;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+    .media-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin: 16px 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong id="brand-logo">EditorialPress</strong>
+    <nav>
+      <a href="#top" id="nav-home">Home</a>
+      <a href="#archive" id="nav-archive">Archive</a>
+      <a href="/ecommerce.html" id="nav-shop">Shop</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <article id="main-article">
+      <h1 id="article-title">Why the Web Should Be Editable by Everyone</h1>
+      <p id="article-intro">
+        Modern webpages are built out of modular blocks, yet visitors rarely have control over how those blocks are arranged or styled.
+      </p>
+
+      <div class="hero-card" id="feature-card">
+        <h2 id="card-heading">Modular Design Note</h2>
+        <p id="card-copy">Pick up this block, resize it, or remix its colors and typography.</p>
+        <span class="card-badge" id="card-badge">Nested Badge</span>
+        <button type="button" class="card-cta" id="card-cta" onclick="this.dataset.clicks = Number(this.dataset.clicks || 0) + 1">Card Action</button>
+      </div>
+
+      <div class="clipped-container" id="clipped-container">
+        <div class="clipped-box" id="clipped-box">Movable Clip Box</div>
+        <div class="flow-sibling" id="flow-sibling">Flow Sibling Below</div>
+      </div>
+
+      <div class="surrounding-banner" id="surrounding-banner">
+        Surrounding Content Layer (z-index: 10)
+      </div>
+
+      <div class="nested-wrap" id="nested-parent">
+        <span id="nested-child">Nested child text inside container</span>
+      </div>
+
+      <div class="media-row">
+        <video
+          id="sample-video"
+          src="/sample.webm"
+          muted
+          loop
+          width="220"
+          height="110"
+          style="background: #0f172a; border-radius: 8px; cursor: pointer;"
+          onclick="if (this.paused) { this.play(); } else { this.pause(); }"
+        ></video>
+        <label id="checkbox-label">
+          <input type="checkbox" id="agree-checkbox" />
+          Enable digest
+        </label>
+      </div>
+
+      <p id="article-body">
+        With visual overrides persisted locally, personalizing readability and removing distractions becomes instant and reversible.
+      </p>
+      <form id="newsletter-form" onsubmit="event.preventDefault(); document.getElementById('form-status').textContent = 'Subscribed!';">
+        <input id="email-input" type="email" placeholder="you@example.com" />
+        <button id="subscribe-btn" type="submit">Subscribe</button>
+        <span id="form-status"></span>
+      </form>
+    </article>
+
+    <aside class="sidebar" id="distraction-sidebar">
+      <h3 id="sidebar-title">Sponsored Picks</h3>
+      <p id="sidebar-copy">An optional sidebar widget that users often want to hide for focused reading.</p>
+    </aside>
+  </main>
+</body>
+</html>
