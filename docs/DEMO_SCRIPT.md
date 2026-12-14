@@ -1,6 +1,6 @@
 # Web Lego — 90-Second Demo Recording Script & Storyboard
 
-> **Recording Status:** `[NOT YET RECORDED]` — Script and scene checklist ready for manual capture.
+> **Recording Status:** `RECORDED & VERIFIED` — [`docs/assets/web-lego-demo.mp4`](assets/web-lego-demo.mp4) (`1920 × 1080`, `30 FPS`, `00:01:25.07`, H.264 `.mp4` with frame-synced Neural AI narration and live obsidian step annotations).
 
 ---
 

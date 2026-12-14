@@ -101,9 +101,11 @@ Swapping DOM elements arbitrarily on complex sites can accidentally move outer w
 
 ## Demo
 
-> **[Demo Video Placeholder — Ready to Record]**  
-> A ~90-second product walkthrough covering Select, Move, Resize, Hide/Restore, Visual Style Editor, Two-Phase Swap Tool, Undo/Redo, Save/Refresh persistence, and the Help Panel will be linked here after recording.  
-> See [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the complete timed recording script and storyboard.
+An 85-second **`1920 × 1080` (`30 FPS`)** annotated product walkthrough with Neural AI narration has been produced directly from the packaged extension build:
+
+- **Demo Video File:** [`docs/assets/web-lego-demo.mp4`](docs/assets/web-lego-demo.mp4) (`~5.3 MB` H.264 `.mp4`, AAC stereo audio)
+- **Covered Scenes:** Hook (`0:00`), Select & Unclipped Move (`0:11`), Resize & Hide (`0:21`), Style Editor & CSS Inspector (`0:30`), Two-Phase Swap Phase 1 (`0:39`), Repeated Sibling Swapping Phase 2 (`0:52`), Undo/Redo/Save & Refresh Persistence (`1:04`), Help Panel (`1:14`), and Closing (`1:21`).
+- **Storyboard & Recording Script:** [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
 
 ---
 

@@ -48,7 +48,7 @@ Web Lego equips users with a complete visual page-editing toolkit:
 - **Playwright** (58 automated E2E browser checks across multiple page layouts)
 
 ## Submission Links (Fill Before Submitting)
-- **Demo Video Link:** `[PLACEHOLDER — Upload ~90s MP4 recorded from docs/DEMO_SCRIPT.md and paste YouTube/Loom/Drive URL here]`
+- **Demo Video:** Generated at `docs/assets/web-lego-demo.mp4` (`1920 × 1080`, `30 FPS`, `01:25` with AI narration & visual annotations) — `[Upload web-lego-demo.mp4 to YouTube / Loom / Drive / GitHub Release and paste public URL here]`
 - **GitHub Repository:** `https://github.com/bhushanbaskar/web-lego`
 - **Installation / Download Link (v1.0.0 Release ZIP):** `[PLACEHOLDER — Attach web-lego-v1.0.0.zip to GitHub Release v1.0.0 and paste https://github.com/bhushanbaskar/web-lego/releases/tag/v1.0.0 here]`
 
