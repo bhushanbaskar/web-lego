@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CircleHelp } from 'lucide-react';
 import {
   motion,
   type MotionValue,
@@ -31,6 +32,8 @@ interface ToolbarProps {
   onSelectTool: (tool: EditingTool) => void;
   settingsOpen: boolean;
   onToggleSettings: () => void;
+  helpOpen: boolean;
+  onToggleHelp: () => void;
   canUndo: boolean;
   canRedo: boolean;
   isDirty: boolean;
@@ -141,6 +144,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onSelectTool,
   settingsOpen,
   onToggleSettings,
+  helpOpen,
+  onToggleHelp,
   canUndo,
   canRedo,
   isDirty,
@@ -434,7 +439,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
           <div className="wl-sep" />
 
-          {/* Group 4: Settings & Close (hovering reveals Move Toolbar ear) */}
+          {/* Group 4: Settings, Help & Close (hovering reveals Move Toolbar ear) */}
           <div
             className="wl-utility-zone"
             onMouseEnter={() => setRightZoneHovered(true)}
@@ -456,6 +461,19 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               onClick={onToggleSettings}
             >
               <SettingsGearIcon size={20} />
+            </ToolButton>
+
+            <ToolButton
+              id="help"
+              label="Help & User Guide"
+              shortcut="?"
+              active={helpOpen}
+              tooltipBelow={tooltipBelow}
+              mouseX={mouseX}
+              reducedMotion={prefersReducedMotion}
+              onClick={onToggleHelp}
+            >
+              <CircleHelp size={20} strokeWidth={2} />
             </ToolButton>
 
             <ToolButton

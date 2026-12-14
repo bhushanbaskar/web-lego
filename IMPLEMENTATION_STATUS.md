@@ -2,8 +2,8 @@
 
 **Tagline:** The internet is your canvas. Build the web your way.  
 **Last Updated:** 2026-12-13  
-**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 767.76 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
-**E2E Verification:** `npm run test:e2e` — **57/57 checks passed** in Chromium with unpacked extension loaded
+**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 786.61 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
+**E2E Verification:** `npm run test:e2e` — **58/58 checks passed** in Chromium with unpacked extension loaded
 
 ---
 
@@ -80,6 +80,7 @@
 | F.1 | CSS Inspector & Live CSS Playground (`inspector` tool, `I` shortcut) | VERIFIED | Shadow DOM Notion-dark inspector with element metadata, `::before`/`::after` pseudo-element support, inherited detection, 8 expandable CSS categories, live property search, `Experiments` inline editing with `CSS.supports()` validation, original vs. modified diffing, individual reset, `Discard All`, `Reset`, `Save` persistence, Undo/Redo, and responsive viewport-safe placement |
 | F.2 | Swap Tool (`swap` tool, `W` shortcut, two-phase Swapy engine) | VERIFIED | **Phase 1:** Pure Selection Tool hover/click (`resolveElementAtPoint`) + Element Navigator (`UP`/`DOWN`/`LEFT`/`RIGHT`) + **`Done — Confirm Element`** button (swapping disabled until confirmed); **Phase 2:** Locks confirmed source element, hides arrows, highlights eligible siblings (`findSwapGroupForElement`) under the same parent, supports immediate click-to-swap (`swapPair`) or drag-to-swap (Swapy lazy activation) keeping source locked across repeated swaps, `✕ Cancel` unlock to Phase 1, Undo/Redo, `Save`/reload persistence, and `Reset` |
 | F.3 | Element Navigator & Swap Reselection Fix (`targeting.ts`, `Overlays.tsx`, `swap.ts`) | VERIFIED | Deterministic DOM hit-testing (`resolveElementAtPoint`) without bounding-box parent promotion; compact Notion-dark 4-arrow **Element Navigator** (`UP` parent, `DOWN` child, `LEFT`/`RIGHT` siblings with wrap-around & non-selectable filtering); fixed Swap reselection regression by separating Phase 1 selection from Phase 2 swapping, tearing down temporary Swapy slots automatically after each swap with restored `img` `pointer-events` and descendant Flip styles |
+| F.4 | Help Panel & User Guide (`HelpPanel.tsx`, `constants.ts`, `?` shortcut) | VERIFIED | Notion-dark Help Panel integrated via `CircleHelp` toolbar button (`wl-btn-help`, `?` shortcut) without modifying active editing tools; collapsible **Getting Started** accordion covering all tools, detailed two-phase **Swap Tool Guide** (Phase 1 selection/arrow navigation/confirmation requirement + Phase 2 locked-source repeated swapping & cancel diagram), and centralized **About the Creator** (`Bhushan Baskar`, `bhushan.engineer`) section |
 
 ---
 
@@ -159,7 +160,8 @@ Executed in real Chromium (`chromium-1259`) with `--load-extension=./dist` acros
 | 54 | Cancel unlocks source cleanly; all swapped cards & nested images remain independently selectable & navigable | PASS |
 | 55 | Undo/Redo restores and reapplies Phase 2 sibling swaps cleanly | PASS |
 | 56 | Post-swap persistence, post-reload Element Navigator & inactive page behavior verified | PASS |
-| 57 | Zero console/page errors across all 3 pages | PASS |
+| 57 | Help Panel opens/closes smoothly, documents all tools & Swap phases, displays Creator link & isolates page edits | PASS |
+| 58 | Zero console/page errors across all 3 pages | PASS |
 
 ---
 

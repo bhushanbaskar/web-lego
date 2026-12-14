@@ -12,6 +12,7 @@ import {
   ThemePresetId,
 } from '../shared/types';
 import { CssInspector } from './components/CssInspector';
+import { HelpPanel } from './components/HelpPanel';
 import { Overlays, RectBox } from './components/Overlays';
 import { SettingsPanel } from './components/SettingsPanel';
 import { StyleEditor } from './components/StyleEditor';
@@ -97,6 +98,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
 
   const [activeTool, setActiveTool] = useState<ActiveTool>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [toolbarPos, setToolbarPos] = useState<{ x: number; y: number } | null>(null);
 
   const [hoveredEl, setHoveredEl] = useState<HTMLElement | null>(null);
@@ -146,6 +148,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     swaps,
     themePreset,
     settingsOpen,
+    helpOpen,
   });
   stateRef.current = {
     active,
@@ -157,6 +160,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
     swaps,
     themePreset,
     settingsOpen,
+    helpOpen,
   };
 
   const showToast = useCallback((msg: string) => {
@@ -222,6 +226,7 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
       setSwapContainerRect(null);
       setIsSwapping(false);
       setSettingsOpen(false);
+      setHelpOpen(false);
       setToolbarPos(null);
       setLiveBadge(null);
       inspectorSessionBaselineRef.current = {};
@@ -1430,6 +1435,8 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           handleCancelSwapSource();
         } else if (stateRef.current.activeTool === 'style' || stateRef.current.activeTool === 'inspector') {
           setActiveTool(null);
+        } else if (stateRef.current.helpOpen) {
+          setHelpOpen(false);
         } else if (stateRef.current.settingsOpen) {
           setSettingsOpen(false);
         } else if (stateRef.current.selectedEl && stateRef.current.activeTool !== null) {
@@ -1510,6 +1517,11 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
         case 'w':
           clearShadowFocus();
           handleSelectTool('swap');
+          break;
+        case '?':
+          clearShadowFocus();
+          setSettingsOpen(false);
+          setHelpOpen((prev) => !prev);
           break;
       }
     };
@@ -1643,6 +1655,14 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
           />
         )}
 
+        {active && helpOpen && (
+          <HelpPanel
+            key="wl-help-panel"
+            toolbarPos={toolbarPos}
+            onClose={() => setHelpOpen(false)}
+          />
+        )}
+
         {active && toast && (
           <motion.div
             key="wl-toast"
@@ -1671,7 +1691,15 @@ export const WebLegoApp: React.FC<WebLegoAppProps> = ({
         activeTool={activeTool}
         onSelectTool={handleSelectTool}
         settingsOpen={settingsOpen}
-        onToggleSettings={() => setSettingsOpen((prev) => !prev)}
+        onToggleSettings={() => {
+          setHelpOpen(false);
+          setSettingsOpen((prev) => !prev);
+        }}
+        helpOpen={helpOpen}
+        onToggleHelp={() => {
+          setSettingsOpen(false);
+          setHelpOpen((prev) => !prev);
+        }}
         canUndo={canUndo}
         canRedo={canRedo}
         isDirty={isDirty}

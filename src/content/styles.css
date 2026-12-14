@@ -1973,6 +1973,348 @@
   font-size: 10.5px;
 }
 
+/* Help & User Guide Panel — Pure Obsidian Black & High-Contrast DX */
+.wl-help-panel {
+  width: min(496px, calc(100vw - 24px));
+  max-height: min(600px, calc(100vh - 104px));
+  background: #080808;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 64px rgba(0, 0, 0, 0.88),
+    0 4px 18px rgba(0, 0, 0, 0.6);
+  color: #f5f5f5;
+}
+
+.wl-help-panel .wl-panel-header {
+  padding: 16px 20px 14px;
+  background: #0c0c0c;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.wl-help-panel .wl-panel-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  max-width: 400px;
+}
+
+.wl-help-panel .wl-panel-subtitle {
+  font-size: 12.5px;
+  color: #b8b8b8;
+  margin-top: 3px;
+}
+
+.wl-help-panel .wl-icon-close {
+  color: #c4c4c4;
+}
+
+.wl-help-panel .wl-icon-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.wl-help-panel .wl-section {
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+  padding-bottom: 14px;
+}
+
+.wl-help-body {
+  padding: 16px 20px;
+  max-height: min(524px, calc(100vh - 180px));
+  gap: 14px;
+}
+
+.wl-help-acc-btn {
+  appearance: none;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #e5e5e5;
+  padding: 3px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: color 120ms ease;
+}
+
+.wl-help-acc-btn .wl-section-label {
+  font-size: 11px;
+  color: #e5e5e5;
+  letter-spacing: 0.08em;
+}
+
+.wl-help-acc-btn:hover,
+.wl-help-acc-btn:focus-visible {
+  color: #ffffff;
+  outline: none;
+}
+
+.wl-help-acc-btn:hover .wl-section-label,
+.wl-help-acc-btn:focus-visible .wl-section-label {
+  color: #ffffff;
+}
+
+.wl-help-acc-content {
+  padding-top: 6px;
+}
+
+.wl-help-tools-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wl-help-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.wl-help-tool-row:hover {
+  background: #161616;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.wl-help-tool-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wl-help-tool-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wl-help-tool-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.3;
+}
+
+.wl-help-tool-desc {
+  font-size: 12.5px;
+  color: #d4d4d4;
+  line-height: 1.48;
+}
+
+.wl-help-swap-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.wl-help-phase-card {
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 11px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wl-help-phase-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.wl-help-phase-badge {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #202020;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 5px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+}
+
+.wl-help-phase-badge.phase2 {
+  color: #080808;
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+.wl-help-phase-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.wl-help-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #dcdcdc;
+  line-height: 1.52;
+}
+
+.wl-help-nav-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.wl-help-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  font-size: 12px;
+  font-weight: 500;
+  color: #f2f2f2;
+}
+
+.wl-help-kbd {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: #242424;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wl-help-inline-chip {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #222222;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+.wl-help-callout {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #ffffff;
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid #ffffff;
+  border-radius: 6px;
+  padding: 8px 12px;
+  line-height: 1.45;
+}
+
+.wl-help-diagram {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 9px 12px;
+  background: #0c0c0c;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 8px;
+}
+
+.wl-help-diagram-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wl-help-box {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #d4d4d4;
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+
+.wl-help-box.source {
+  color: #080808;
+  background: #ffffff;
+  border-color: #ffffff;
+  font-weight: 700;
+}
+
+.wl-help-diagram-arrow {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 11px;
+  color: #b8b8b8;
+}
+
+.wl-help-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.wl-help-footer-credit {
+  font-size: 12.5px;
+  color: #cccccc;
+  line-height: 1.4;
+}
+
+.wl-help-creator-name {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.wl-help-creator-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: #ffffff;
+  text-decoration: none;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: #161616;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.wl-help-creator-link:hover,
+.wl-help-creator-link:focus-visible {
+  background: #242424;
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+  outline: none;
+}
+
 .wl-insp-footer-left {
   display: inline-flex;
   align-items: center;

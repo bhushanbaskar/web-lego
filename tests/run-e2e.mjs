@@ -1622,6 +1622,129 @@ async function main() {
     assert.equal(await page.locator('#cart-count').innerText(), 'Cart: 1');
     record('Post-swap persistence, post-reload Element Navigator & inactive page behavior verified', true);
 
+    // =========================================================================
+    // TEST SUITE 7: Web Lego Help Panel & User Guide
+    // =========================================================================
+    await page.goto(articleUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(350);
+    await activateWebLego(sw, articleUrl);
+    await toolbar.waitFor({ state: 'visible' });
+
+    // Select a tool first -> opening Help must NOT unexpectedly alter activeTool
+    await page.locator('[data-testid="wl-btn-select"]').click();
+    assert.equal(await page.locator('[data-testid="wl-btn-select"]').getAttribute('aria-pressed'), 'true');
+
+    // Open Help Panel from toolbar
+    await page.locator('[data-testid="wl-btn-help"]').click();
+    const helpPanel = page.locator('[data-testid="wl-help-panel"]');
+    await helpPanel.waitFor({ state: 'visible' });
+    await page.waitForTimeout(300);
+
+    assert.equal(
+      await page.locator('[data-testid="wl-btn-select"]').getAttribute('aria-pressed'),
+      'true',
+      'Opening Help Panel must keep active editing tool intact'
+    );
+
+    // Verify Notion-dark styling, width, hidden scrollbar, and viewport bounds
+    const helpVisuals = await helpPanel.evaluate((el) => {
+      const body = el.querySelector('[data-testid="wl-help-body"]');
+      const rect = el.getBoundingClientRect();
+      return {
+        bg: getComputedStyle(el).backgroundColor,
+        width: rect.width,
+        right: rect.right,
+        bottom: rect.bottom,
+        scrollbarWidth: body ? getComputedStyle(body).scrollbarWidth : '',
+        scrollHeight: body ? body.scrollHeight : 0,
+        clientHeight: body ? body.clientHeight : 0,
+      };
+    });
+    assert.equal(helpVisuals.bg, 'rgb(20, 20, 20)', 'Help Panel must preserve Notion-dark surface');
+    assert(helpVisuals.width >= 360, `Expected Help Panel width >= 360px, got ${helpVisuals.width}`);
+    assert.equal(helpVisuals.scrollbarWidth, 'none', 'Help Panel must hide default browser scrollbar');
+    assert(helpVisuals.right <= 1280 && helpVisuals.bottom <= 900, 'Help Panel must stay inside viewport');
+
+    // Capture screenshot of the finished Help Panel in real Chromium for visual verification
+    await page.screenshot({
+      path: 'C:/Users/Bhushan Baskar/.gemini/antigravity/brain/cade518d-60ae-4ad4-a838-bf3cd8b1e6f4/help_panel_screenshot.png',
+    });
+
+    // Verify all Getting Started tools, Two-Phase Swap Tutorial & Creator info
+    const helpText = await helpPanel.innerText();
+    for (const toolName of [
+      'Select',
+      'Move',
+      'Resize',
+      'Hide',
+      'Style',
+      'Swap',
+      'Undo / Redo',
+      'Save',
+      'Settings',
+    ]) {
+      assert(helpText.includes(toolName), `Help Panel missing tool guide for ${toolName}`);
+    }
+    assert(helpText.includes('Done — Confirm Element'), 'Swap tutorial must reference Done — Confirm Element');
+    assert(
+      helpText.includes('Swapping is not enabled until you confirm the selected element.'),
+      'Swap tutorial must clearly state confirmation requirement'
+    );
+    assert(helpText.includes('Select parent') && helpText.includes('Select child'));
+    assert(helpText.includes('Previous sibling') && helpText.includes('Next sibling'));
+    assert(helpText.includes('without repeating Phase 1'));
+    assert(helpText.includes('Bhushan Baskar'));
+    assert(
+      helpText.includes(
+        'Web Lego is built to give everyone the freedom to reshape the web, one element at a time.'
+      )
+    );
+
+    const creatorLink = page.locator('[data-testid="wl-help-creator-link"]');
+    assert.equal(await creatorLink.getAttribute('href'), 'https://bhushan.engineer/');
+    assert.equal(await creatorLink.getAttribute('target'), '_blank');
+    assert((await creatorLink.innerText()).includes('bhushan.engineer'));
+
+    // Scroll Help Panel & toggle accordions cleanly without triggering webpage selection
+    await page.locator('[data-testid="wl-help-body"]').evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await page.locator('[data-testid="wl-help-acc-tools"]').click();
+    await page.waitForTimeout(220);
+    assert.equal(await page.locator('[data-testid="wl-help-acc-tools"]').getAttribute('aria-expanded'), 'false');
+    await page.locator('[data-testid="wl-help-acc-tools"]').click();
+    await page.waitForTimeout(220);
+    assert.equal(await page.locator('[data-testid="wl-help-acc-tools"]').getAttribute('aria-expanded'), 'true');
+    assert.equal(await page.locator('[data-testid="wl-select-box"]').count(), 0, 'Help interactions must not select page elements');
+
+    // Responsive small viewport bounds check
+    await page.setViewportSize({ width: 820, height: 640 });
+    await page.waitForTimeout(120);
+    const helpSmallBox = await helpPanel.boundingBox();
+    assert(
+      helpSmallBox &&
+        helpSmallBox.x >= 0 &&
+        helpSmallBox.y >= 0 &&
+        helpSmallBox.x + helpSmallBox.width <= 820 &&
+        helpSmallBox.y + helpSmallBox.height <= 640,
+      `Help Panel overflowed 820x640 viewport: ${JSON.stringify(helpSmallBox)}`
+    );
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Close & reopen Help Panel reliably (close button -> reopen button -> Escape)
+    await page.locator('[data-testid="wl-help-close"]').click();
+    await helpPanel.waitFor({ state: 'hidden', timeout: 3000 });
+    await page.locator('[data-testid="wl-btn-help"]').click();
+    await helpPanel.waitFor({ state: 'visible', timeout: 3000 });
+    await page.keyboard.press('Escape');
+    await helpPanel.waitFor({ state: 'hidden', timeout: 3000 });
+    assert.equal(
+      await page.locator('[data-testid="wl-btn-select"]').getAttribute('aria-pressed'),
+      'true',
+      'Active Select tool must remain active after closing Help Panel'
+    );
+    record('Help Panel opens/closes smoothly, documents all tools & Swap phases, displays Creator link & isolates page edits', true);
+
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);
     record('Zero console/page errors across all 3 pages', true);
