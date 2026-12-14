@@ -2,7 +2,7 @@
 
 **Tagline:** The internet is your canvas. Build the web your way.  
 **Last Updated:** 2026-12-13  
-**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 786.61 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
+**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 782.66 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
 **E2E Verification:** `npm run test:e2e` — **58/58 checks passed** in Chromium with unpacked extension loaded
 
 ---
@@ -70,7 +70,7 @@
 | UP.4 | Hover-Reveal Move Ear & macOS Uplift | VERIFIED | Darker black (`#0a0a0b`) `Move Toolbar` ear slides from behind `×` on hover; `motion/react` dock uplift wave |
 | UP.5 | Geist Font System (`Geist` + `Geist Mono` + `Geist Pixel`) | VERIFIED | Self-hosted `geist` package (`Geist-Variable.woff2`, `GeistMono-Variable.woff2`, `GeistPixel-Square.woff2`) registered for Shadow DOM DX aesthetic |
 | UP.6 | Mac Genie & Smooth Modal Animations | VERIFIED | `motion/react` `AnimatePresence` + `motionPresets.ts` smooth open/close transitions across toolbar, panels, toast & popovers (`prefers-reduced-motion` aware) |
-| UP.7 | Sleek Dark Surfaces & Electric-Blue Slider | VERIFIED | Matte `#141414` panels (`16px` radius), `#252525` controls with `#0099ff` focus/active accents, and sleek `#0099ff` Radix slider track |
+| UP.7 | Pure Obsidian Black System & Electric-Blue Slider | VERIFIED | Unified pure neutral black hierarchy across Toolbar (`#0a0a0a`), Move ear (`#050505`), Panels (`#080808`), Headers/Footers (`#0c0c0c`), Popovers/Menus (`#121212`), Controls (`#1a1a1a` / `#222222` hover / `#323232` active), zero bluish zinc tones, high-contrast neutral typography, and `#0099ff` Radix slider track |
 | UP.8 | Framer / Vercel / Figma / Notion Toolbar & Modal Polish | VERIFIED | Larger `20px` toolbar icons (`38×38px` `10px`-radius visual pills), reduced `14px` toolbar border-radius, hidden native scrollbars across all scrollable containers, wider `368px` (`Settings`/`Style`) & `440px` (`CSS Inspector`) panels, subtle top inset hairlines, and spring modal/popover/accordion transitions (`motionPresets.ts`) |
 
 ## Feature Additions (All Verified)
@@ -80,7 +80,7 @@
 | F.1 | CSS Inspector & Live CSS Playground (`inspector` tool, `I` shortcut) | VERIFIED | Shadow DOM Notion-dark inspector with element metadata, `::before`/`::after` pseudo-element support, inherited detection, 8 expandable CSS categories, live property search, `Experiments` inline editing with `CSS.supports()` validation, original vs. modified diffing, individual reset, `Discard All`, `Reset`, `Save` persistence, Undo/Redo, and responsive viewport-safe placement |
 | F.2 | Swap Tool (`swap` tool, `W` shortcut, two-phase Swapy engine) | VERIFIED | **Phase 1:** Pure Selection Tool hover/click (`resolveElementAtPoint`) + Element Navigator (`UP`/`DOWN`/`LEFT`/`RIGHT`) + **`Done — Confirm Element`** button (swapping disabled until confirmed); **Phase 2:** Locks confirmed source element, hides arrows, highlights eligible siblings (`findSwapGroupForElement`) under the same parent, supports immediate click-to-swap (`swapPair`) or drag-to-swap (Swapy lazy activation) keeping source locked across repeated swaps, `✕ Cancel` unlock to Phase 1, Undo/Redo, `Save`/reload persistence, and `Reset` |
 | F.3 | Element Navigator & Swap Reselection Fix (`targeting.ts`, `Overlays.tsx`, `swap.ts`) | VERIFIED | Deterministic DOM hit-testing (`resolveElementAtPoint`) without bounding-box parent promotion; compact Notion-dark 4-arrow **Element Navigator** (`UP` parent, `DOWN` child, `LEFT`/`RIGHT` siblings with wrap-around & non-selectable filtering); fixed Swap reselection regression by separating Phase 1 selection from Phase 2 swapping, tearing down temporary Swapy slots automatically after each swap with restored `img` `pointer-events` and descendant Flip styles |
-| F.4 | Help Panel & User Guide (`HelpPanel.tsx`, `constants.ts`, `?` shortcut) | VERIFIED | Notion-dark Help Panel integrated via `CircleHelp` toolbar button (`wl-btn-help`, `?` shortcut) without modifying active editing tools; collapsible **Getting Started** accordion covering all tools, detailed two-phase **Swap Tool Guide** (Phase 1 selection/arrow navigation/confirmation requirement + Phase 2 locked-source repeated swapping & cancel diagram), and centralized **About the Creator** (`Bhushan Baskar`, `bhushan.engineer`) section |
+| F.4 | Help Panel & User Guide (`HelpPanel.tsx`, `constants.ts`, `?` shortcut) | VERIFIED | Pure obsidian-black (`#080808`) wide (`496px`) high-contrast Help Panel integrated via `CircleHelp` toolbar button (`wl-btn-help`, `?` shortcut) without modifying active editing tools; collapsible **Getting Started** accordion reusing exact `ToolbarIcons` logos, detailed two-phase **Swap Tool Guide**, and minimal `'Created with love by Bhushan Baskar'` + `bhushan.engineer` footer |
 
 ---
 

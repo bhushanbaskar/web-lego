@@ -1,7 +1,7 @@
 :host {
   all: initial;
   font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #e4e4e7;
+  color: #f5f5f5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -28,7 +28,7 @@
   font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 12px;
   line-height: 1.45;
-  color: #e4e4e7;
+  color: #f5f5f5;
 }
 
 /* Overlays */
@@ -86,7 +86,7 @@
   position: absolute;
   left: 0;
   top: -20px;
-  background: #141416;
+  background: #0a0a0a;
   color: #6ee7b7;
   border: 1px solid rgba(16, 185, 129, 0.35);
   border-radius: 5px;
@@ -137,9 +137,9 @@
 
 .wl-swap-cancel-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
-  color: #d4d4d8;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e5e5;
   border-radius: 6px;
   padding: 2px 7px;
   font-family: "Geist", -apple-system, sans-serif;
@@ -181,16 +181,16 @@
   position: absolute;
   left: 0;
   top: -23px;
-  background: #141414;
-  color: #f4f4f5;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0a0a0a;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 6px;
   padding: 2px 7px;
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 10.5px;
   font-weight: 500;
   white-space: nowrap;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
   max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -217,16 +217,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #171719;
-  color: #f4f4f5;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0a0a0a;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 9px;
   padding: 3px 5px 3px 8px;
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
   pointer-events: auto;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), 0 1px 3px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.62), 0 1px 3px rgba(0, 0, 0, 0.4);
   user-select: none;
 }
 
@@ -253,7 +253,7 @@
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 10.5px;
   font-weight: 500;
-  color: #e4e4e7;
+  color: #f5f5f5;
   max-width: 210px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -280,7 +280,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: #a1a1aa;
+  color: #b8b8b8;
   width: 22px;
   height: 20px;
   padding: 0;
@@ -318,7 +318,7 @@
   position: absolute;
   width: 9px;
   height: 9px;
-  background: #f4f4f5;
+  background: #ffffff;
   border: 1.5px solid #2563eb;
   border-radius: 2px;
   pointer-events: auto;
@@ -338,16 +338,16 @@
   position: fixed;
   pointer-events: none;
   z-index: 40;
-  background: #141414;
-  color: #f4f4f5;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0a0a0a;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 8px;
   padding: 3px 9px;
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 11px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.62);
 }
 
 /* Mac Genie Dock Animation Layer */
@@ -387,13 +387,13 @@
   align-items: center;
   gap: 3px;
   padding: 6px 8px;
-  background: #171719;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0a0a0a;
+  border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 14px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.065),
-    0 14px 38px rgba(0, 0, 0, 0.58),
-    0 2px 8px rgba(0, 0, 0, 0.36);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 16px 42px rgba(0, 0, 0, 0.72),
+    0 2px 10px rgba(0, 0, 0, 0.45);
   user-select: none;
   transition: box-shadow 160ms ease, border-color 160ms ease;
 }
@@ -416,12 +416,12 @@
   align-items: center;
   justify-content: flex-end;
   padding: 0 11px 0 22px;
-  background: #0a0a0b;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #050505;
+  border: 1px solid rgba(255, 255, 255, 0.13);
   border-left: none;
   border-radius: 0 14px 14px 0;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
-  color: #a1a1aa;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.62);
+  color: #b8b8b8;
   cursor: grab;
   outline: none;
   opacity: 0;
@@ -437,14 +437,14 @@
 }
 
 .wl-move-ear:hover {
-  background: #101012;
-  color: #f4f4f5;
+  background: #111111;
+  color: #ffffff;
 }
 
 .wl-move-ear.dragging,
 .wl-move-ear:active {
   cursor: grabbing;
-  background: #121214;
+  background: #161616;
   color: #ffffff;
 }
 
@@ -483,7 +483,7 @@
   border: none;
   border-radius: 10px;
   background: transparent;
-  color: #a9a9b0;
+  color: #b4b4b4;
   cursor: pointer;
   outline: none;
 }
@@ -511,8 +511,8 @@
 }
 
 .wl-tool-btn:hover:not(:disabled) .wl-tool-visual {
-  background: rgba(255, 255, 255, 0.085);
-  color: #f4f4f5;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
 .wl-tool-btn.active .wl-tool-visual {
@@ -540,7 +540,7 @@
   height: 6px;
   border-radius: 9999px;
   background: #f59e0b;
-  box-shadow: 0 0 0 1.5px #171719;
+  box-shadow: 0 0 0 1.5px #0a0a0a;
 }
 
 .wl-status-dot.saved {
@@ -555,9 +555,9 @@
   height: 14px;
   padding: 0 3px;
   border-radius: 9999px;
-  background: #3f3f46;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #f4f4f5;
+  background: #2a2a2a;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
   font-size: 9px;
   font-weight: 600;
   line-height: 12px;
@@ -570,15 +570,15 @@
   bottom: calc(100% + 14px);
   transform: translateX(-50%);
   padding: 4px 9px;
-  background: #101012;
-  color: #e4e4e7;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #121212;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 7px;
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
   z-index: 80;
 }
 
@@ -589,7 +589,7 @@
 
 .wl-tooltip-kbd {
   margin-left: 6px;
-  color: #71717a;
+  color: #969696;
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 10px;
 }
@@ -600,31 +600,31 @@
   top: 18px;
   left: 50%;
   transform: translateX(-50%);
-  background: #141414;
-  color: #f4f4f5;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0a0a0a;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
   padding: 7px 14px;
   font-size: 11.5px;
   font-weight: 500;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72);
   z-index: 75;
   pointer-events: none;
 }
 
-/* Floating Popover Panels — Framer / Vercel / Figma / Notion Dark Aesthetic */
+/* Floating Popover Panels — Pure Obsidian Black & High-Contrast DX */
 .wl-panel {
   position: fixed;
   pointer-events: auto;
   width: min(368px, calc(100vw - 24px));
-  background: #141414;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #080808;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 16px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 24px 60px rgba(0, 0, 0, 0.68),
-    0 4px 16px rgba(0, 0, 0, 0.42);
-  color: #e4e4e7;
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 64px rgba(0, 0, 0, 0.88),
+    0 4px 18px rgba(0, 0, 0, 0.6);
+  color: #f5f5f5;
   z-index: 65;
   overflow: hidden;
   display: flex;
@@ -637,8 +637,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 14px 18px 12px;
-  background: rgba(255, 255, 255, 0.015);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+  background: #0c0c0c;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   cursor: grab;
   user-select: none;
 }
@@ -650,9 +650,9 @@
 .wl-panel-title {
   font-family: "Geist Pixel", "Geist Mono", ui-monospace, monospace;
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.015em;
-  color: #f5f5f7;
+  color: #ffffff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -660,8 +660,8 @@
 }
 
 .wl-panel-subtitle {
-  font-size: 11px;
-  color: #71717a;
+  font-size: 11.5px;
+  color: #b8b8b8;
   font-weight: 400;
   margin-top: 2px;
 }
@@ -670,7 +670,7 @@
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
-  color: #71717a;
+  color: #c4c4c4;
   width: 28px;
   height: 28px;
   border-radius: 8px;
@@ -683,9 +683,9 @@
 }
 
 .wl-icon-close:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.08);
-  color: #f4f4f5;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
 .wl-panel-body {
@@ -715,7 +715,7 @@
   flex-direction: column;
   gap: 8px;
   padding-bottom: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.085);
 }
 
 .wl-section:last-child {
@@ -725,11 +725,11 @@
 
 .wl-section-label {
   font-family: "Geist Pixel", "Geist Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #71717a;
+  color: #c4c4c4;
 }
 
 .wl-row {
@@ -743,7 +743,7 @@
 .wl-field-label {
   font-size: 12px;
   font-weight: 450;
-  color: #a1a1aa;
+  color: #d4d4d4;
   flex-shrink: 0;
 }
 
@@ -768,20 +768,20 @@
   align-items: center;
   gap: 7px;
   padding: 4px 8px 4px 5px;
-  background: #252525;
-  border: 1px solid rgba(255, 255, 255, 0.065);
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 8px;
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .wl-cp-pill:hover {
-  background: #2b2b2b;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: #222222;
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .wl-cp-pill.open,
 .wl-cp-pill:focus-within {
-  background: #2a2a2c;
+  background: #262626;
   border-color: #0099ff;
   box-shadow: 0 0 0 2px rgba(0, 153, 255, 0.2);
 }
@@ -810,7 +810,7 @@
   width: 72px;
   background: transparent;
   border: none;
-  color: #f4f4f5;
+  color: #ffffff;
   font-size: 11.5px;
   font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   outline: none;
@@ -823,10 +823,10 @@
   right: 0;
   width: 228px;
   padding: 12px;
-  background: #181818;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 12px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 42px rgba(0, 0, 0, 0.68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 18px 44px rgba(0, 0, 0, 0.78);
   z-index: 95;
   display: flex;
   flex-direction: column;
@@ -860,7 +860,7 @@
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  border: 2px solid #f4f4f5;
+  border: 2px solid #ffffff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -920,7 +920,7 @@
 }
 
 .wl-cp-preset.active {
-  border: 2px solid #d4d4d8;
+  border: 2px solid #ffffff;
 }
 
 .wl-cp-footer {
@@ -932,15 +932,15 @@
 
 .wl-cp-preview-text {
   font-size: 10.5px;
-  color: #a1a1aa;
+  color: #b4b4b4;
   font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 .wl-cp-clear-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: #252527;
-  color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1a1a1a;
+  color: #f5f5f5;
   border-radius: 6px;
   padding: 3px 9px;
   font-size: 10.5px;
@@ -949,7 +949,7 @@
 }
 
 .wl-cp-clear-btn:hover {
-  background: #303034;
+  background: #242424;
   color: #ffffff;
 }
 
@@ -979,7 +979,7 @@
   flex-grow: 1;
   height: 3px;
   border-radius: 9999px;
-  background: #2f2f32;
+  background: #2a2a2a;
   overflow: hidden;
 }
 
@@ -1030,10 +1030,10 @@
 .wl-text-input,
 .wl-select,
 .wl-num-input {
-  background: #252525;
-  border: 1px solid rgba(255, 255, 255, 0.065);
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 8px;
-  color: #f4f4f5;
+  color: #ffffff;
   font-size: 11.5px;
   padding: 5px 8px;
   outline: none;
@@ -1044,15 +1044,15 @@
 .wl-text-input:hover,
 .wl-select:hover,
 .wl-num-input:hover {
-  background: #2b2b2b;
-  border-color: rgba(255, 255, 255, 0.11);
+  background: #222222;
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .wl-text-input:focus,
 .wl-select:focus,
 .wl-num-input:focus {
   border-color: #0099ff;
-  background: #2a2a2c;
+  background: #262626;
   box-shadow: 0 0 0 2px rgba(0, 153, 255, 0.2);
 }
 
@@ -1062,8 +1062,8 @@
 }
 
 .wl-select option {
-  background: #141414;
-  color: #f4f4f5;
+  background: #0a0a0a;
+  color: #ffffff;
 }
 
 .wl-num-input {
@@ -1077,8 +1077,8 @@
 .wl-unit-field {
   display: inline-flex;
   align-items: center;
-  background: #252525;
-  border: 1px solid rgba(255, 255, 255, 0.065);
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 8px;
   padding: 0 8px 0 4px;
   height: 30px;
@@ -1086,12 +1086,12 @@
 }
 
 .wl-unit-field:hover {
-  background: #2b2b2b;
-  border-color: rgba(255, 255, 255, 0.11);
+  background: #222222;
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .wl-unit-field:focus-within {
-  background: #2a2a2c;
+  background: #262626;
   border-color: #0099ff;
   box-shadow: 0 0 0 2px rgba(0, 153, 255, 0.2);
 }
@@ -1100,7 +1100,7 @@
   width: 54px;
   background: transparent;
   border: none;
-  color: #f4f4f5;
+  color: #ffffff;
   font-size: 11.5px;
   font-family: "Geist Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
@@ -1112,7 +1112,7 @@
 .wl-unit-suffix {
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 10.5px;
-  color: #71717a;
+  color: #969696;
   user-select: none;
   margin-left: 2px;
 }
@@ -1133,10 +1133,10 @@
   justify-content: space-between;
   gap: 8px;
   padding: 0 9px 0 10px;
-  background: #252525;
-  border: 1px solid rgba(255, 255, 255, 0.065);
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 8px;
-  color: #f4f4f5;
+  color: #ffffff;
   font-size: 11.5px;
   font-family: inherit;
   cursor: pointer;
@@ -1145,13 +1145,13 @@
 }
 
 .wl-dd-trigger:hover {
-  background: #2b2b2b;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: #222222;
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .wl-dd-trigger.open,
 .wl-dd-trigger:focus-visible {
-  background: #2a2a2c;
+  background: #262626;
   border-color: #0099ff;
   box-shadow: 0 0 0 2px rgba(0, 153, 255, 0.2);
 }
@@ -1163,14 +1163,14 @@
 }
 
 .wl-dd-chevron {
-  color: #7d7d7d;
+  color: #969696;
   flex-shrink: 0;
   transition: transform 160ms ease, color 120ms ease;
 }
 
 .wl-dd-chevron.rotated {
   transform: rotate(180deg);
-  color: #e3e3e3;
+  color: #ffffff;
 }
 
 .wl-dd-menu {
@@ -1185,10 +1185,10 @@
   overscroll-behavior: contain;
   scrollbar-width: none;
   padding: 5px;
-  background: #181818;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 11px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 42px rgba(0, 0, 0, 0.68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 18px 44px rgba(0, 0, 0, 0.78);
   z-index: 98;
   display: flex;
   flex-direction: column;
@@ -1211,7 +1211,7 @@
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #c8c8c8;
+  color: #d4d4d4;
   font-size: 11.5px;
   font-family: inherit;
   text-align: left;
@@ -1222,25 +1222,25 @@
 
 .wl-dd-option:hover,
 .wl-dd-option.highlighted {
-  background: #2b2b2b;
-  color: #f3f3f3;
+  background: #222222;
+  color: #ffffff;
 }
 
 .wl-dd-option.selected {
-  background: #2f2f2f;
+  background: #2b2b2b;
   color: #ffffff;
   font-weight: 500;
 }
 
 .wl-dd-check {
-  color: #d4d4d8;
+  color: #ffffff;
   flex-shrink: 0;
 }
 
 .wl-seg-group {
   display: inline-flex;
-  background: #222224;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 8px;
   padding: 2px;
   gap: 2px;
@@ -1250,7 +1250,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: #8f8f96;
+  color: #a3a3a3;
   width: 28px;
   height: 24px;
   border-radius: 6px;
@@ -1262,13 +1262,13 @@
 }
 
 .wl-seg-btn:hover {
-  color: #f4f4f5;
+  color: #ffffff;
 }
 
 .wl-seg-btn.active {
-  background: #424246;
+  background: #323232;
   color: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .wl-panel-footer {
@@ -1277,15 +1277,15 @@
   justify-content: space-between;
   gap: 10px;
   padding: 12px 18px;
-  border-top: 1px solid rgba(255, 255, 255, 0.065);
-  background: rgba(255, 255, 255, 0.015);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0c0c0c;
 }
 
 .wl-btn-sm {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #252527;
-  color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1a1a1a;
+  color: #f5f5f5;
   border-radius: 8px;
   padding: 6px 11px;
   font-size: 11px;
@@ -1299,8 +1299,8 @@
 }
 
 .wl-btn-sm:hover:not(:disabled) {
-  background: #2f2f32;
-  border-color: rgba(255, 255, 255, 0.14);
+  background: #242424;
+  border-color: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
 
@@ -1338,15 +1338,15 @@
   justify-content: space-between;
   gap: 8px;
   padding: 7px 10px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.065);
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 9px;
 }
 
 .wl-hidden-name {
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 11px;
-  color: #e4e4e7;
+  color: #f5f5f5;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1365,9 +1365,9 @@
   gap: 8px;
   padding: 7px 9px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.065);
-  background: #222224;
-  color: #d4d4d8;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #141414;
+  color: #e5e5e5;
   font-size: 11px;
   font-weight: 500;
   font-family: inherit;
@@ -1377,13 +1377,13 @@
 }
 
 .wl-theme-chip:hover {
-  background: #2a2a2d;
+  background: #1e1e1e;
   color: #ffffff;
 }
 
 .wl-theme-chip.active {
   border-color: #0099ff;
-  background: #26292e;
+  background: #1c1c1c;
   color: #ffffff;
   box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.22);
 }
@@ -1408,15 +1408,15 @@
 
 .wl-empty-note {
   font-size: 11.5px;
-  color: #71717a;
+  color: #969696;
   font-style: italic;
 }
 
 .wl-meta-box {
   font-size: 11px;
-  color: #a1a1aa;
-  background: #1c1c1e;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #d4d4d4;
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 9px;
   padding: 9px 11px;
   display: flex;
@@ -1444,8 +1444,8 @@
 
 .wl-insp-meta {
   padding: 11px 18px;
-  background: rgba(255, 255, 255, 0.02);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+  background: #0c0c0c;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1508,9 +1508,9 @@
 
 .wl-insp-parent-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #252527;
-  color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1a1a1a;
+  color: #f5f5f5;
   border-radius: 6px;
   padding: 3px 8px;
   font-size: 10px;
@@ -1522,14 +1522,14 @@
 }
 
 .wl-insp-parent-btn:hover {
-  background: #313135;
+  background: #242424;
   color: #ffffff;
 }
 
 .wl-insp-path {
   font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 10px;
-  color: #71717a;
+  color: #969696;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1539,8 +1539,8 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  background: #222224;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 8px;
   padding: 2px;
   align-self: flex-start;
@@ -1550,7 +1550,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: #8f8f96;
+  color: #a3a3a3;
   font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 10.5px;
   padding: 3px 9px;
@@ -1563,14 +1563,14 @@
 }
 
 .wl-insp-pseudo-btn:hover:not(:disabled) {
-  color: #f4f4f5;
+  color: #ffffff;
 }
 
 .wl-insp-pseudo-btn.active {
-  background: #424246;
+  background: #323232;
   color: #ffffff;
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .wl-insp-pseudo-btn:disabled {
@@ -1587,7 +1587,7 @@
 
 .wl-insp-controls {
   padding: 11px 18px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -1599,8 +1599,8 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 3px;
   padding: 3px;
-  background: #222224;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 9px;
 }
 
@@ -1608,7 +1608,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: #8f8f96;
+  color: #a3a3a3;
   border-radius: 7px;
   padding: 5px 8px;
   font-size: 11.5px;
@@ -1623,14 +1623,14 @@
 }
 
 .wl-insp-tab:hover {
-  color: #f4f4f5;
+  color: #ffffff;
 }
 
 .wl-insp-tab.active {
-  background: #424246;
+  background: #323232;
   color: #ffffff;
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .wl-insp-tab-badge {
@@ -1658,16 +1658,16 @@
 .wl-insp-search-icon {
   position: absolute;
   left: 10px;
-  color: #71717a;
+  color: #969696;
   pointer-events: none;
 }
 
 .wl-insp-search {
   width: 100%;
-  background: #252525;
-  border: 1px solid rgba(255, 255, 255, 0.065);
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 8px;
-  color: #f4f4f5;
+  color: #ffffff;
   font-size: 11.5px;
   font-family: inherit;
   padding: 6px 28px 6px 29px;
@@ -1677,7 +1677,7 @@
 
 .wl-insp-search:focus {
   border-color: #0099ff;
-  background: #2a2a2c;
+  background: #262626;
   box-shadow: 0 0 0 2px rgba(0, 153, 255, 0.2);
 }
 
@@ -1689,7 +1689,7 @@
   height: 19px;
   border: none;
   background: transparent;
-  color: #71717a;
+  color: #969696;
   border-radius: 5px;
   display: inline-flex;
   align-items: center;
@@ -1698,8 +1698,8 @@
 }
 
 .wl-insp-search-clear:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f4f4f5;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
 }
 
 .wl-insp-error {
@@ -1732,9 +1732,9 @@
 }
 
 .wl-insp-cat {
-  border: 1px solid rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.02);
+  background: #101010;
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -1743,8 +1743,8 @@
   appearance: none;
   width: 100%;
   border: none;
-  background: #1f1f22;
-  color: #e4e4e7;
+  background: #141414;
+  color: #f5f5f5;
   padding: 7px 10px;
   font-size: 11px;
   font-weight: 500;
@@ -1759,7 +1759,7 @@
 }
 
 .wl-insp-cat-header:hover {
-  background: #26262a;
+  background: #1d1d1d;
   color: #ffffff;
 }
 
@@ -1773,7 +1773,7 @@
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 10px;
   font-weight: 500;
-  color: #71717a;
+  color: #969696;
 }
 
 .wl-insp-cat-mod {
@@ -1830,14 +1830,14 @@
 
 .wl-insp-inherited {
   font-size: 9.5px;
-  color: #71717a;
+  color: #969696;
   font-style: italic;
 }
 
 .wl-insp-orig-val {
   font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 10px;
-  color: #71717a;
+  color: #969696;
   text-decoration: line-through;
   word-break: break-word;
 }
@@ -1863,7 +1863,7 @@
 .wl-insp-val-text {
   font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 10.5px;
-  color: #f4f4f5;
+  color: #ffffff;
   text-align: right;
   word-break: break-word;
   white-space: pre-wrap;
@@ -1887,8 +1887,8 @@
 
 .wl-insp-val-btn:hover,
 .wl-insp-val-btn:focus-visible {
-  background: #252528;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: #222222;
+  border-color: rgba(255, 255, 255, 0.14);
   outline: none;
 }
 
@@ -1900,7 +1900,7 @@
 .wl-insp-inline-input {
   width: 100%;
   min-width: 90px;
-  background: #252527;
+  background: #1a1a1a;
   border: 1px solid #0099ff;
   box-shadow: 0 0 0 2px rgba(0, 153, 255, 0.2);
   border-radius: 6px;
@@ -1921,7 +1921,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: #71717a;
+  color: #969696;
   width: 20px;
   height: 20px;
   border-radius: 5px;
@@ -1930,15 +1930,15 @@
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  opacity: 0.75;
+  opacity: 0.8;
   transition: background-color 110ms ease, color 110ms ease, opacity 110ms ease;
 }
 
 .wl-insp-row-action:hover,
 .wl-insp-row-action:focus-visible {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f4f4f5;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
   outline: none;
 }
 
@@ -1973,50 +1973,27 @@
   font-size: 10.5px;
 }
 
-/* Help & User Guide Panel — Pure Obsidian Black & High-Contrast DX */
+/* Help & User Guide Panel */
 .wl-help-panel {
   width: min(496px, calc(100vw - 24px));
   max-height: min(600px, calc(100vh - 104px));
-  background: #080808;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 24px 64px rgba(0, 0, 0, 0.88),
-    0 4px 18px rgba(0, 0, 0, 0.6);
-  color: #f5f5f5;
 }
 
 .wl-help-panel .wl-panel-header {
   padding: 16px 20px 14px;
-  background: #0c0c0c;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .wl-help-panel .wl-panel-title {
   font-size: 15px;
-  font-weight: 600;
-  color: #ffffff;
   max-width: 400px;
 }
 
 .wl-help-panel .wl-panel-subtitle {
   font-size: 12.5px;
-  color: #b8b8b8;
   margin-top: 3px;
 }
 
-.wl-help-panel .wl-icon-close {
-  color: #c4c4c4;
-}
-
-.wl-help-panel .wl-icon-close:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-}
-
 .wl-help-panel .wl-section {
-  border-bottom-color: rgba(255, 255, 255, 0.09);
   padding-bottom: 14px;
 }
 

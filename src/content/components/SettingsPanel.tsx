@@ -94,7 +94,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
-                color: '#e4e4e7',
+                color: '#f5f5f5',
               }}
               title={pageKey}
             >

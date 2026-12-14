@@ -194,7 +194,7 @@ async function main() {
       bg: getComputedStyle(el).backgroundColor,
     }));
     assert.equal(earRevealed.revealed, true, 'Hovering Settings/Close should reveal Move Toolbar ear');
-    assert.equal(earRevealed.bg, 'rgb(10, 10, 11)', 'Move ear should have distinguished darker black background');
+    assert.equal(earRevealed.bg, 'rgb(5, 5, 5)', 'Move ear should have distinguished true-black background');
 
     const closeBox = await page.locator('[data-testid="wl-btn-close"]').boundingBox();
     const utilGripBox = await earLocator.boundingBox();
@@ -419,14 +419,14 @@ async function main() {
     const popover = page.locator('[data-testid="wl-style-bg-popover"]');
     await popover.waitFor({ state: 'visible' });
     const popoverBg = await popover.evaluate((el) => getComputedStyle(el).backgroundColor);
-    assert.equal(popoverBg, 'rgb(24, 24, 24)', `Expected sleek dark popover, got ${popoverBg}`);
+    assert.equal(popoverBg, 'rgb(18, 18, 18)', `Expected true obsidian dark popover, got ${popoverBg}`);
 
     const styleTypography = await page.locator('[data-testid="wl-style-panel"]').evaluate((el) => ({
       panelBg: getComputedStyle(el).backgroundColor,
       titleFont: getComputedStyle(el.querySelector('.wl-panel-title')).fontFamily,
       hexFont: getComputedStyle(el.querySelector('.wl-cp-hex-input')).fontFamily,
     }));
-    assert.equal(styleTypography.panelBg, 'rgb(20, 20, 20)');
+    assert.equal(styleTypography.panelBg, 'rgb(8, 8, 8)');
     assert(styleTypography.titleFont.includes('Geist Pixel'), `Expected Geist Pixel title, got ${styleTypography.titleFont}`);
     assert(styleTypography.hexFont.includes('Geist Mono'), `Expected Geist Mono hex input, got ${styleTypography.hexFont}`);
 
@@ -467,7 +467,7 @@ async function main() {
     const menuBg = await page
       .locator('[data-testid="wl-style-font-weight-menu"]')
       .evaluate((el) => getComputedStyle(el).backgroundColor);
-    assert.equal(menuBg, 'rgb(24, 24, 24)');
+    assert.equal(menuBg, 'rgb(18, 18, 18)');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await page.locator('[data-testid="wl-style-font-weight-menu"]').waitFor({ state: 'hidden' });
@@ -721,7 +721,7 @@ async function main() {
       // Web Lego UI itself must remain untouched by host theme
       assert.equal(
         await toolbar.evaluate((el) => getComputedStyle(el).backgroundColor),
-        'rgb(23, 23, 25)'
+        'rgb(10, 10, 10)'
       );
     }
 
@@ -1646,9 +1646,10 @@ async function main() {
       'Opening Help Panel must keep active editing tool intact'
     );
 
-    // Verify Notion-dark styling, width, hidden scrollbar, and viewport bounds
+    // Verify true obsidian-black surface (zero bluish cast), wider width, readable font, hidden scrollbar, and viewport bounds
     const helpVisuals = await helpPanel.evaluate((el) => {
       const body = el.querySelector('[data-testid="wl-help-body"]');
+      const desc = el.querySelector('.wl-help-tool-desc');
       const rect = el.getBoundingClientRect();
       return {
         bg: getComputedStyle(el).backgroundColor,
@@ -1658,19 +1659,30 @@ async function main() {
         scrollbarWidth: body ? getComputedStyle(body).scrollbarWidth : '',
         scrollHeight: body ? body.scrollHeight : 0,
         clientHeight: body ? body.clientHeight : 0,
+        descFontSize: desc ? parseFloat(getComputedStyle(desc).fontSize) : 0,
+        descColor: desc ? getComputedStyle(desc).color : '',
       };
     });
-    assert.equal(helpVisuals.bg, 'rgb(20, 20, 20)', 'Help Panel must preserve Notion-dark surface');
-    assert(helpVisuals.width >= 360, `Expected Help Panel width >= 360px, got ${helpVisuals.width}`);
+    assert.equal(helpVisuals.bg, 'rgb(8, 8, 8)', 'Help Panel must use true neutral black surface');
+    assert(helpVisuals.width >= 480, `Expected wider Help Panel width >= 480px, got ${helpVisuals.width}`);
+    assert(helpVisuals.descFontSize >= 12, `Expected readable Help font size >= 12px, got ${helpVisuals.descFontSize}`);
     assert.equal(helpVisuals.scrollbarWidth, 'none', 'Help Panel must hide default browser scrollbar');
     assert(helpVisuals.right <= 1280 && helpVisuals.bottom <= 900, 'Help Panel must stay inside viewport');
+
+    // Verify Help Panel tool logos match the Toolbar's exact SVG icons
+    const iconMatchesToolbar = await page.evaluate(() => {
+      const toolbarBtn = document.querySelector('#web-lego-root')?.shadowRoot?.querySelector('[data-testid="wl-btn-select"] svg path');
+      const helpIcon = document.querySelector('#web-lego-root')?.shadowRoot?.querySelector('.wl-help-tool-icon svg path');
+      return Boolean(toolbarBtn && helpIcon && toolbarBtn.getAttribute('d') === helpIcon.getAttribute('d'));
+    });
+    assert.equal(iconMatchesToolbar, true, 'Help Panel tool icons must match the Toolbar logos');
 
     // Capture screenshot of the finished Help Panel in real Chromium for visual verification
     await page.screenshot({
       path: 'C:/Users/Bhushan Baskar/.gemini/antigravity/brain/cade518d-60ae-4ad4-a838-bf3cd8b1e6f4/help_panel_screenshot.png',
     });
 
-    // Verify all Getting Started tools, Two-Phase Swap Tutorial & Creator info
+    // Verify all Getting Started tools, Two-Phase Swap Tutorial & Minimal Creator Footer
     const helpText = await helpPanel.innerText();
     for (const toolName of [
       'Select',
@@ -1679,6 +1691,7 @@ async function main() {
       'Hide',
       'Style',
       'Swap',
+      'CSS Inspector',
       'Undo / Redo',
       'Save',
       'Settings',
@@ -1693,12 +1706,7 @@ async function main() {
     assert(helpText.includes('Select parent') && helpText.includes('Select child'));
     assert(helpText.includes('Previous sibling') && helpText.includes('Next sibling'));
     assert(helpText.includes('without repeating Phase 1'));
-    assert(helpText.includes('Bhushan Baskar'));
-    assert(
-      helpText.includes(
-        'Web Lego is built to give everyone the freedom to reshape the web, one element at a time.'
-      )
-    );
+    assert(helpText.includes('Created with love by Bhushan Baskar'));
 
     const creatorLink = page.locator('[data-testid="wl-help-creator-link"]');
     assert.equal(await creatorLink.getAttribute('href'), 'https://bhushan.engineer/');
