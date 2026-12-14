@@ -1,3 +1,4 @@
+import { getExtensionApi } from '../shared/browserApi';
 import { PageCustomization } from '../shared/types';
 
 const STORAGE_PREFIX = 'weblego_page:';
@@ -22,10 +23,11 @@ function storageKey(pageKey: string): string {
 export async function loadPageCustomization(
   pageKey: string = getPageKey()
 ): Promise<PageCustomization | null> {
-  if (!chrome?.storage?.local) return null;
+  const ext = getExtensionApi();
+  if (!ext?.storage?.local) return null;
   const key = storageKey(pageKey);
   try {
-    const result = await chrome.storage.local.get(key);
+    const result = await ext.storage.local.get(key);
     const data = result[key] as PageCustomization | undefined;
     if (!data || data.version !== 1 || data.pageKey !== pageKey) {
       return null;
@@ -40,7 +42,8 @@ export async function loadPageCustomization(
 export async function savePageCustomization(
   customization: PageCustomization
 ): Promise<boolean> {
-  if (!chrome?.storage?.local) return false;
+  const ext = getExtensionApi();
+  if (!ext?.storage?.local) return false;
   const key = storageKey(customization.pageKey);
   try {
     const payload: PageCustomization = {
@@ -48,7 +51,7 @@ export async function savePageCustomization(
       version: 1,
       savedAt: Date.now(),
     };
-    await chrome.storage.local.set({ [key]: payload });
+    await ext.storage.local.set({ [key]: payload });
     return true;
   } catch (err) {
     console.warn('[Web Lego] Failed to save customization:', err);
@@ -59,10 +62,11 @@ export async function savePageCustomization(
 export async function clearPageCustomization(
   pageKey: string = getPageKey()
 ): Promise<boolean> {
-  if (!chrome?.storage?.local) return false;
+  const ext = getExtensionApi();
+  if (!ext?.storage?.local) return false;
   const key = storageKey(pageKey);
   try {
-    await chrome.storage.local.remove(key);
+    await ext.storage.local.remove(key);
     return true;
   } catch (err) {
     console.warn('[Web Lego] Failed to clear customization:', err);

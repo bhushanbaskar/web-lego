@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import geistSansWoff2 from 'geist/fonts/geist-sans/Geist-Variable.woff2?inline';
 import geistMonoWoff2 from 'geist/fonts/geist-mono/GeistMono-Variable.woff2?inline';
 import geistPixelWoff2 from 'geist/fonts/geist-pixel/GeistPixel-Square.woff2?inline';
+import { getExtensionApi } from '../shared/browserApi';
 import { ExtensionMessage, PageCustomization } from '../shared/types';
 import { PageEditorEngine } from './editor';
 import { loadPageCustomization, getPageKey } from './storage';
@@ -37,7 +38,8 @@ class WebLegoHost {
 
     await this.restoreSavedCustomization();
 
-    chrome.runtime.onMessage.addListener(
+    const ext = getExtensionApi();
+    ext?.runtime?.onMessage.addListener(
       (message: ExtensionMessage, _sender, sendResponse) => {
         if (message?.type === 'WEB_LEGO_TOGGLE') {
           this.toggle();

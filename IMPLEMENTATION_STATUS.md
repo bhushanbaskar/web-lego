@@ -1,9 +1,9 @@
 # Web Lego — Implementation Status
 
 **Tagline:** The internet is your canvas. Build the web your way.  
-**Last Updated:** 2026-12-13  
-**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 782.66 kB, `dist/background.js` 0.44 kB, `dist/manifest.json`)  
-**E2E Verification:** `npm run test:e2e` — **58/58 checks passed** in Chromium with unpacked extension loaded
+**Last Updated:** 2026-12-14  
+**Build Status:** `tsc --noEmit && node scripts/build.mjs` passing (`dist/content.js` 782.77 kB, `dist/background.js` 0.55 kB, `dist/manifest.json`)  
+**E2E Verification:** `npm run test:e2e` — **58/58 checks passed** in Chromium with unpacked extension loaded; extracted `web-lego-v1.0.0.zip` (`349,238` bytes) verified across all core workflows
 
 ---
 
